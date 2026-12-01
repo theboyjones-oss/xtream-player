@@ -233,6 +233,8 @@ public class PlayerActivity extends Activity {
                 if (s == Player.STATE_READY) { retries = 0; matchFrameRate(); }
             }
             @Override public void onPlayerError(PlaybackException e) {
+                // a format or codec ExoPlayer can't handle: carry on in MPV from the same spot
+                if (isDecodeError(e.errorCode) && toMpv()) return;
                 if (live && retries < 30) {   // live streams drop: reconnect quietly
                     retries++;
                     h.postDelayed(() -> { if (player != null) { player.prepare(); player.setPlayWhenReady(true); } }, Math.min(5000, 800L * retries));
@@ -244,6 +246,7 @@ public class PlayerActivity extends Activity {
                     h.postDelayed(() -> { if (player != null) { player.seekTo(pos); player.prepare(); player.setPlayWhenReady(true); } }, 1200);
                     return;
                 }
+                if (toMpv()) return;
                 Toast.makeText(PlayerActivity.this, "Can't play this here (" + e.getErrorCodeName() + ")", Toast.LENGTH_LONG).show();
                 finishWith("error:" + e.getErrorCodeName());
             }
@@ -255,6 +258,28 @@ public class PlayerActivity extends Activity {
         player.setPlayWhenReady(true);
         view.showController();
         view.requestFocus();
+    }
+
+    private static boolean isDecodeError(int code) {
+        return (code >= 3000 && code < 3100)      // parsing: container or manifest not supported
+            || (code >= 4000 && code < 4100)      // decoder init / decoding / format unsupported
+            || (code >= 5000 && code < 5100);     // audio track could not be opened
+    }
+
+    /** Hand the same item to MPV (Settings → Player engine "auto"), continuing where it stopped. */
+    private boolean toMpv() {
+        if (item == null || !"auto".equals(item.optString("engine", "auto")) || item.optBoolean("noMpv")) return false;
+        try {
+            JSONObject next = new JSONObject(item.toString());
+            next.put("fromExo", true);
+            if (!live && player != null) next.put("start", Math.max(0, player.getCurrentPosition() / 1000));
+            Intent i = new Intent(this, MpvActivity.class).putExtra("item", next.toString());
+            reported = true;                       // the page keeps its state: MPV reports from here on
+            startActivity(i);
+            Toast.makeText(this, "Switching to the MPV player…", Toast.LENGTH_SHORT).show();
+            finish();
+            return true;
+        } catch (Exception ex) { return false; }
     }
 
     /** Switch the TV to the video's frame rate (24p films look smoother), if the display supports it. */

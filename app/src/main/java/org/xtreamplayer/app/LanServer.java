@@ -86,7 +86,7 @@ final class LanServer {
         if (c.equals("key")) {
             String k = cmd.optString("k");
             Activity a = NativeExtras.top != null ? NativeExtras.top : main;
-            boolean inPlayer = a instanceof PlayerActivity;
+            boolean inPlayer = a instanceof PlayerActivity || a instanceof MpvActivity;
             int code;
             switch (k) {
                 case "ArrowUp": code = KeyEvent.KEYCODE_DPAD_UP; break;

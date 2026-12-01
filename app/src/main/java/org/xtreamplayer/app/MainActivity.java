@@ -332,10 +332,12 @@ public class MainActivity extends Activity {
             JSONObject out = new JSONObject().put("ok", true);
             switch (cmd) {
                 case "info":
-                    out.put("tv", isTv()).put("sdk", Build.VERSION.SDK_INT).put("player", true);
+                    out.put("tv", isTv()).put("sdk", Build.VERSION.SDK_INT).put("player", true).put("mpv", true);
                     break;
                 case "play": {
-                    Intent i = new Intent(this, PlayerActivity.class);
+                    // MPV when asked for, or when MPV is already playing (channel up / down stays in it)
+                    boolean mpv = "mpv".equals(in.optString("engine")) || ("auto".equals(in.optString("engine", "auto")) && NativeExtras.top instanceof MpvActivity && !NativeExtras.top.isFinishing());
+                    Intent i = new Intent(this, mpv ? MpvActivity.class : PlayerActivity.class);
                     i.putExtra("item", in.toString());
                     i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
                     runOnUiThread(() -> startActivity(i));

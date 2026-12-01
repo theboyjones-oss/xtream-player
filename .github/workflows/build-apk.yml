@@ -46,6 +46,7 @@ jobs:
           path: PanGaze.apk
 
       - name: Publish to the "latest" release (easy phone download)
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest

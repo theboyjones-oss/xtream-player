@@ -734,7 +734,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (b)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -2702,7 +2702,11 @@ function openSettings() {
       ${IS_APP ? `<div><label>Video player</label><select id="sPlayer">
         <option value="films" ${(st.player || 'films') === 'films' ? 'selected' : ''}>App player for films &amp; series (best: 4K, HDR, Dolby, DTS)</option>
         <option value="all" ${st.player === 'all' ? 'selected' : ''}>App player for everything, including live TV</option>
-        <option value="web" ${st.player === 'web' ? 'selected' : ''}>Web player (as before)</option></select></div>` : ''}
+        <option value="web" ${st.player === 'web' ? 'selected' : ''}>Web player (as before)</option></select></div>
+      <div><label>App player engine</label><select id="sEngine">
+        <option value="auto" ${(st.engine || 'auto') === 'auto' ? 'selected' : ''}>ExoPlayer, switching to MPV when a file won't play</option>
+        <option value="mpv" ${st.engine === 'mpv' ? 'selected' : ''}>MPV for everything (plays almost any format)</option>
+        <option value="exo" ${st.engine === 'exo' ? 'selected' : ''}>ExoPlayer only</option></select></div>` : ''}
       <div><label>Use local proxy</label><select id="sProxy">
         <option value="auto" ${st.forceProxy === 'auto' ? 'selected' : ''}>Automatic</option>
         <option value="on" ${st.forceProxy === 'on' ? 'selected' : ''}>Always</option>
@@ -2783,7 +2787,7 @@ function openSettings() {
   $('#sSave').onclick = async () => {
     Object.assign(S.settings, {
       format: $('#sFormat').value, buffer: $('#sBuffer').value, matchFps: $('#sFps') ? $('#sFps').value === '1' : S.settings.matchFps, forceProxy: $('#sProxy').value, catchStyle: $('#sStyle').value, catchTz: $('#sTz').value,
-      catchOffset: parseFloat($('#sOffset').value) || 0, tvMode: $('#sTv').value, tvScale: $('#sTvScale').value, theme: $('#sTheme').value, palette: $('#sPalette').value, fullscreen: $('#sFs') ? $('#sFs').value : (S.settings.fullscreen || 'auto'), bg: $('#sBg').value, player: $('#sPlayer') ? $('#sPlayer').value : (S.settings.player || 'films'), padPre: Math.max(0, parseFloat($('#sPre').value) || 0), padPost: Math.max(0, parseFloat($('#sPost').value) || 0)
+      catchOffset: parseFloat($('#sOffset').value) || 0, tvMode: $('#sTv').value, tvScale: $('#sTvScale').value, theme: $('#sTheme').value, palette: $('#sPalette').value, fullscreen: $('#sFs') ? $('#sFs').value : (S.settings.fullscreen || 'auto'), bg: $('#sBg').value, player: $('#sPlayer') ? $('#sPlayer').value : (S.settings.player || 'films'), engine: $('#sEngine') ? $('#sEngine').value : (S.settings.engine || 'auto'), padPre: Math.max(0, parseFloat($('#sPre').value) || 0), padPost: Math.max(0, parseFloat($('#sPost').value) || 0)
     });
     if ($('#sRecPre')) { S.settings.recPre = Math.max(0, parseFloat($('#sRecPre').value) || 0); S.settings.recPost = Math.max(0, parseFloat($('#sRecPost').value) || 0); }
     LS.set('xp.settings', S.settings); applyProxySetting();
@@ -5543,7 +5547,8 @@ async function nativePlay(item) {
     sub: item.kind === 'live' ? 'Live' : item.kind === 'catchup' && item.prog ? `${item.prog.title} · ${fmtTime(item.prog.start)}` : (item.meta && item.meta.sub) || '',
     start: item.resumeAt || 0, key: item.resumeKey || (item.kind === 'live' ? 'live:' + (item.ch ? item.ch.stream_id : '') : ''),
     live: item.kind === 'live', type: item.ftype && item.ftype !== 'file' ? item.ftype : /\.m3u8($|\?)/.test(lower) ? 'm3u8' : /\.ts($|\?)/.test(lower) ? 'ts' : '',
-    matchFps: S.settings.matchFps !== false, lang: (navigator.language || 'en').slice(0, 2), subsOn: false
+    matchFps: S.settings.matchFps !== false, lang: (navigator.language || 'en').slice(0, 2), subsOn: false,
+    engine: S.settings.engine || 'auto'
   };
   if (url.startsWith('/rec/file')) d.recId = new URLSearchParams(url.split('?')[1]).get('id');
   if (url.startsWith('/dl/file')) d.dlId = new URLSearchParams(url.split('?')[1]).get('id');

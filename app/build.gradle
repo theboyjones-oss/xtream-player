@@ -4,16 +4,22 @@ plugins {
 
 android {
     namespace 'org.xtreamplayer.app'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "org.xtreamplayer.app"
-        minSdk 24          // Android 7.0+
+        minSdk 26          // Android 8.0+ (needed by the MPV player)
         targetSdk 34
         // Every GitHub build gets a higher number, so Android accepts it as an update
         def run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
         versionCode run
         versionName "1." + run
+        // phones, Google TV, Shield: 64-bit and 32-bit ARM only (MPV and FFmpeg are large per type)
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+
+    packaging {
+        jniLibs { pickFirsts += ['**/libc++_shared.so'] }   // both MPV and FFmpeg carry this one
     }
 
     // One permanent key (GitHub secrets PG_KEYSTORE_B64 + PG_KS_PASS) so every new APK installs over
@@ -49,8 +55,15 @@ android {
 }
 
 dependencies {
-    // Google's ExoPlayer (Media3): native playback for MKV, HEVC, HDR, Dolby / DTS
-    implementation 'androidx.media3:media3-exoplayer:1.4.1'
-    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
-    implementation 'androidx.media3:media3-ui:1.4.1'
+    // Google's ExoPlayer (Media3): native playback for MKV, HEVC, HDR, Dolby / DTS.
+    // Kept on the version the FFmpeg decoder below is built for.
+    def media3 = '1.9.0'
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-ui:$media3"
+    // FFmpeg sound decoders for ExoPlayer (Jellyfin's build): AC-3, E-AC-3, DTS, DTS-HD, TrueHD, FLAC, Opus…
+    // on any device, not only ones that pass the sound through to a soundbar. GPL-3.0.
+    implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1'
+    // mpv (libmpv + FFmpeg): the second player, for anything ExoPlayer can't play. GPL-3.0.
+    implementation 'dev.jdtech.mpv:libmpv:1.1.0'
 }
