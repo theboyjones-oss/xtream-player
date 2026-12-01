@@ -737,7 +737,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (e)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (f)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1325,14 +1325,18 @@ async function login(acc, remember) {
   loading(true, 'Signing in…');
   try {
     let lists = null;
+    const infoKey = 'xp.info.' + accKey(), saved = acc.type !== 'm3u' && LS.get(infoKey, null);
     if (acc.type === 'm3u') { loading(true, 'Loading playlist…'); await loadM3U(acc); }
-    else {
+    else if (saved && saved.user_info) {
+      // signed in before: start straight away with the saved account details, check them in the background
+      S.info = saved;
+      lists = loadLive(true); lists.catch(() => {});
+      accountCheck(acc, infoKey);
+    } else {
       lists = loadLive(true); lists.catch(() => {});     // start the channel lists while the account is checked
       const info = await api(null);
-      if (!info || !info.user_info) throw new Error('Unexpected response. Check the server URL.');
-      if (+info.user_info.auth === 0) throw new Error('Login failed: check your username and password.');
-      if (info.user_info.status && !/active/i.test(info.user_info.status)) toast('Account status: ' + info.user_info.status, 5000);
-      S.info = info;
+      accountVerdict(info, true);
+      S.info = info; LS.set(infoKey, info);
     }
     const info = S.info;
     if (remember) {
@@ -1348,11 +1352,14 @@ async function login(acc, remember) {
     document.body.classList.toggle('m3u', acc.type === 'm3u');
     // profile: the last one used, synced profile list, then "Who's watching?" if there are several
     applyProfile(pickProfileId());
-    await Promise.all([lists, syncNow(true)]);     // channels and sync together
+    // channels, plus up to 1.5 s for sync: the Mac may be out of reach (away from home), so don't wait for it
+    const sync = syncNow(true);
+    await Promise.all([lists, Promise.race([sync, new Promise(r => setTimeout(r, 1500))])]);
+    sync.then(changed => { if (changed && S.acc === acc) syncRedraw(); });
     applyProfile(pickProfileId());
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
     loading(false);
-    if (profiles().length > 1) { await whoIsWatching(); await syncNow(true); }
+    if (profiles().length > 1) { await whoIsWatching(); syncNow(true).then(c => { if (c && S.acc === acc) syncRedraw(); }); }
     S.liveCat = LS.get('xp.lastCat.' + accKey(), 'all');
     if (catBlocked('live', S.liveCat) || (S.liveCat.startsWith && S.liveCat.startsWith('grp:') && !chanPrefs().groups.some(g => 'grp:' + g.id === S.liveCat))) S.liveCat = 'all';
     renderLiveCats(); renderChans();
@@ -1366,6 +1373,23 @@ async function login(acc, remember) {
     showLogin(e.message);
   } finally { loading(false); }
 }
+
+// what the provider says about the account: wrong login stops here, anything not "Active" is shown
+function accountVerdict(info, first) {
+  if (!info || !info.user_info) { if (first) throw new Error('Unexpected response. Check the server URL.'); return false; }
+  if (+info.user_info.auth === 0) throw new Error('Login failed: check your username and password.');
+  if (info.user_info.status && !/active/i.test(info.user_info.status)) toast('Account status: ' + info.user_info.status, 5000);
+  return true;
+}
+// background check of the saved account details (offline or slow provider: keep going with the saved copy)
+function accountCheck(acc, infoKey) {
+  api(null).then(info => {
+    if (S.acc !== acc) return;
+    try { if (!accountVerdict(info, false)) return; } catch (e) { showLogin(e.message); return; }
+    S.info = info; LS.set(infoKey, info);
+  }).catch(() => {});
+}
+function syncRedraw() { renderLiveCats(); if (S.view === 'home') renderHome(); if (S.view === 'live') renderChans(); }
 
 /* ---------------- live channels ---------------- */
 /* channel lists kept on the device (IndexedDB) so the next start shows them at once;
@@ -3772,7 +3796,7 @@ function mergeStore(name, local, remote) {
 async function syncDoc(base, key, names) {
   // ask only for what's new: the Mac answers "same" (a few bytes) if nothing changed since our last look
   const have = SYNCST.rev[key];
-  const r = await fetch(`${base}/sync?key=${enc(key)}${have ? '&rev=' + have : ''}`, { cache: 'no-store' });
+  const r = await fetch(`${base}/sync?key=${enc(key)}${have ? '&rev=' + have : ''}`, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
   if (r.status === 401) throw new Error('enter your ' + HOST() + '\'s PanGaze code below');
   if (!r.ok) throw new Error('sync ' + r.status);
   const j = (await r.json()) || {};
@@ -3813,7 +3837,7 @@ async function syncNow(quiet) {
     syncWatch();
     return a || b;
   } catch (e) {
-    const net = e.name === 'TypeError';           // fetch couldn't connect at all (not a PanGaze error)
+    const net = e.name === 'TypeError' || e.name === 'TimeoutError';   // couldn't reach the Mac (not a PanGaze error)
     S.syncErr = net ? 'can\'t reach your ' + HOST() : e.message;
     if (net) syncUnreachable();
     return false;
