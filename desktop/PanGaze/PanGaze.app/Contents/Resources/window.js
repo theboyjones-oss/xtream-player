@@ -155,6 +155,8 @@ try {
   buildMenus();
   makeWindow(START, true);
   app.activateIgnoringOtherApps(true);
+  try { app.activate; } catch (e) {}                               // macOS 14+
+  try { wins[0].win.orderFrontRegardless; } catch (e) {}
   app.run;
 } catch (e) {
   // couldn't make the window on this Mac: fall back to the browser so PanGaze still opens
