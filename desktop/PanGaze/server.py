@@ -23,6 +23,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+import zlib
 import time
 import json
 import mimetypes
@@ -44,6 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLAYER_FILE = os.path.join(HERE, "xtream-player.html")
 CHUNK = 64 * 1024
 URI_ATTR = re.compile(r'URI="([^"]+)"')
+LIST_PATHS = ("player_api.php", "xmltv.php", "get.php")
 PASS_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Last-Modified", "ETag")
 
 ARGS = None
@@ -983,6 +985,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         headers = {"User-Agent": ARGS.ua, "Accept": "*/*"}
         if self.headers.get("Range"):
             headers["Range"] = self.headers["Range"]
+        elif urllib.parse.urlsplit(url).path.lower().endswith(LIST_PATHS):
+            headers["Accept-Encoding"] = "gzip"   # channel lists and guides: often 5-10x smaller compressed
         try:
             resp, conn, key, final_url = upstream(url, headers)
         except ssl.SSLError as e:
@@ -997,9 +1001,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             is_playlist = ("mpegurl" in ctype.lower()
                            or urllib.parse.urlparse(final_url).path.lower().endswith(".m3u8"))
 
+            gz = (resp.getheader("Content-Encoding") or "").strip().lower() == "gzip"
             if is_playlist and status < 400:
                 raw = resp.read()
                 done = True
+                if gz:
+                    raw = zlib.decompress(raw, 16 + zlib.MAX_WBITS)
                 if raw.lstrip().startswith(b"#EXTM3U"):
                     # a player that sent the code in the address (Chromecast, TV) needs it on every segment too
                     suffix = "&k=" + urllib.parse.quote(norm_code(code_key)) if code_key and key_matches(code_key) else ""
@@ -1017,7 +1024,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(status)
             for h in PASS_HEADERS:
                 v = resp.getheader(h)
-                if v:
+                if v and not (gz and h == "Content-Length"):   # unpacked below, so the length changes
                     self.send_header(h, v)
             if not ctype:
                 self.send_header("Content-Type", "application/octet-stream")
@@ -1028,12 +1035,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return
             # read1 forwards whatever has arrived straight away, instead of waiting for a full chunk
             read = resp.read1 if hasattr(resp, "read1") else resp.read
+            unz = zlib.decompressobj(16 + zlib.MAX_WBITS) if gz else None
             while True:
                 chunk = read(CHUNK)
                 if not chunk:
+                    if unz:
+                        self.wfile.write(unz.flush())
                     done = True
                     break
-                self.wfile.write(chunk)
+                self.wfile.write(unz.decompress(chunk) if unz else chunk)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass  # player closed the connection (channel change, seek, stop)
         except socket.timeout:
@@ -1073,7 +1083,6 @@ def _hls_trim():
 def hls_get(url):
     """Fetch a playlist or segment once for every screen asking for it. None = fetch it normally."""
     is_pl = urllib.parse.urlsplit(url).path.lower().endswith(".m3u8")
-    ttl = HLS_PLAYLIST_TTL if is_pl else HLS_SEGMENT_TTL
     for _ in range(2):
         with HLS_LOCK:
             now = time.time()

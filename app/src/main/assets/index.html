@@ -163,6 +163,10 @@ body.theater #theaterClose,body.theater #theaterTitle{display:block}
 .g-times{position:relative;flex-shrink:0}
 .g-times span{position:absolute;top:7px;font-size:12px;color:var(--muted);padding-left:6px;border-left:1px solid var(--line);height:23px}
 .g-row{display:flex;height:58px;border-bottom:1px solid var(--div)}
+/* long lists: the browser skips drawing rows that are off screen */
+#chanItems .ch{content-visibility:auto;contain-intrinsic-block-size:auto 58px}
+#liveCats .cat{content-visibility:auto;contain-intrinsic-block-size:auto 38px}
+#guideInner .g-row{content-visibility:auto;contain-intrinsic-block-size:auto 58px}
 .g-ch{position:sticky;left:0;z-index:3;width:var(--chw,170px);flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 8px;cursor:pointer}
 .g-ch img{width:36px;height:26px;object-fit:contain;flex-shrink:0}
 .g-ch .ellip{font-size:12px;font-weight:600}
@@ -207,7 +211,7 @@ body.theater #theaterClose,body.theater #theaterTitle{display:block}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px;margin-top:6px}
 .kv div:nth-child(odd){color:var(--muted)}
 
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--toast);border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:300;max-width:90vw;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#toast{position:fixed;left:50%;bottom:24px;pointer-events:none;transform:translateX(-50%);background:var(--toast);border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:300;max-width:90vw;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #loading{position:fixed;inset:0;background:rgba(14,17,22,.85);z-index:250;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
 .spin{width:34px;height:34px;border:3px solid var(--thumb);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -706,7 +710,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 27 Nov 2026</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -866,11 +870,23 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = encodeURIComponent;
 const nowS = () => Date.now() / 1000;
+/* localStorage with a memory copy of each raw value: reads are frequent and getItem is slow on TVs.
+   Any write on this page (LS or direct) and in other tabs (storage event) drops the copy. */
 const LS = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  _c: new Map(),
+  raw(k) { if (this._c.has(k)) return this._c.get(k); let v = null; try { v = localStorage.getItem(k); } catch {} this._c.set(k, v); return v; },
+  get(k, d) { const v = this.raw(k); if (v == null) return d; try { return JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} try { pgaTouch(k); } catch {} },
-  del(k) { try { localStorage.removeItem(k); } catch {} try { pgaTouch(k); } catch {} }
+  del(k) { try { localStorage.removeItem(k); } catch {} try { pgaTouch(k); } catch {} },
+  forget(k) { if (k == null) this._c.clear(); else this._c.delete(String(k)); }
 };
+try {
+  const SP = Storage.prototype, si = SP.setItem, ri = SP.removeItem, cl = SP.clear;
+  SP.setItem = function (k, v) { LS.forget(k); return si.call(this, k, v); };
+  SP.removeItem = function (k) { LS.forget(k); return ri.call(this, k); };
+  SP.clear = function () { LS.forget(); return cl.call(this); };
+} catch {}
+window.addEventListener('storage', e => LS.forget(e.key));
 
 /* ---------------- PanGaze code (pairing with the Mac) ----------------
    Other devices need the Mac's PanGaze code once. It's sent as a header with every request to the
@@ -1105,11 +1121,12 @@ function limiter(n) {
   return fn => new Promise((res, rej) => { q.push({ fn, res, rej }); next(); });
 }
 const epgLimit = limiter(4);
-const fmtTime = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const FMT_T = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }), FMT_D = new Intl.DateTimeFormat([], { weekday: 'short', day: 'numeric', month: 'short' });
+const fmtTime = ts => FMT_T.format(ts * 1000);
 const fmtDay = d => {
   const t0 = startOfDay(new Date()); const diff = Math.round((d - t0) / 864e5);
   if (diff === 0) return 'Today'; if (diff === -1) return 'Yesterday'; if (diff === 1) return 'Tomorrow';
-  return new Date(d).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  return FMT_D.format(d);
 };
 function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); }
 function addDays(ms, n) { const x = new Date(ms); x.setDate(x.getDate() + n); return x.getTime(); }
@@ -1144,7 +1161,7 @@ function applyProxySetting() {
   S.useProxy = f === 'on' ? true : f === 'off' ? false : S.proxyAvailable;
 }
 
-async function api(action, params = {}) {
+async function api(action, params = {}, raw = false) {
   if (S.acc && S.acc.type === 'm3u') throw new Error('Not available for M3U playlists');
   const q = new URLSearchParams({ username: S.acc.user, password: S.acc.pass });
   if (action) q.set('action', action);
@@ -1159,7 +1176,8 @@ async function api(action, params = {}) {
   }
   const t = await r.text();
   if (!r.ok) throw new Error(`Server returned HTTP ${r.status}${t && t.length < 200 ? ': ' + t : ''}`);
-  if (!t.trim()) return null;
+  if (!t.trim()) return raw ? 'null' : null;
+  if (raw) { if (!/^\s*[[{]/.test(t)) throw new Error('The server did not return valid data. Check the server URL.'); return t; }
   try { return JSON.parse(t); } catch { throw new Error('The server did not return valid data. Check the server URL.'); }
 }
 
@@ -1277,8 +1295,10 @@ async function login(acc, remember) {
   S.acc = acc; S.profile = null;
   loading(true, 'Signing in…');
   try {
+    let lists = null;
     if (acc.type === 'm3u') { loading(true, 'Loading playlist…'); await loadM3U(acc); }
     else {
+      lists = loadLive(true); lists.catch(() => {});     // start the channel lists while the account is checked
       const info = await api(null);
       if (!info || !info.user_info) throw new Error('Unexpected response. Check the server URL.');
       if (+info.user_info.auth === 0) throw new Error('Login failed: check your username and password.');
@@ -1294,14 +1314,12 @@ async function login(acc, remember) {
     const fmts = info.user_info.allowed_output_formats || [];
     if (S.settings.format !== 'auto' && fmts.length && !fmts.includes(S.settings.format)) { S.settings.format = fmts.includes('m3u8') ? 'm3u8' : fmts[0]; }
     loading(true, 'Loading channels…');
-    if (acc.type !== 'm3u') await loadLive();
     S.vod = S.series = S.vodCats = S.seriesCats = null;
-    S.epgShort.clear(); S.epgFull.clear(); S.epgData.clear();
+    S.epgShort.clear(); S.epgFull.clear(); S.epgData.clear(); S.liveStale = false; VIS_MEMO = null;
     document.body.classList.toggle('m3u', acc.type === 'm3u');
     // profile: the last one used, synced profile list, then "Who's watching?" if there are several
     applyProfile(pickProfileId());
-    loading(true, 'Syncing…');
-    await syncNow(true);
+    await Promise.all([lists, syncNow(true)]);     // channels and sync together
     applyProfile(pickProfileId());
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
     loading(false);
@@ -1321,15 +1339,54 @@ async function login(acc, remember) {
 }
 
 /* ---------------- live channels ---------------- */
-async function loadLive() {
-  const [cats, streams] = await Promise.all([api('get_live_categories'), api('get_live_streams')]);
+/* channel lists kept on the device (IndexedDB) so the next start shows them at once;
+   the fresh copy is downloaded in the background and swapped in if anything changed */
+const IDB = { db: null };
+function idbOpen() {
+  if (IDB.db) return IDB.db;
+  IDB.db = new Promise(res => {
+    try { const r = indexedDB.open('pangaze', 1); r.onupgradeneeded = () => r.result.createObjectStore('lists'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }
+    catch { res(null); }
+  });
+  return IDB.db;
+}
+async function idbGet(k) { const db = await idbOpen(); if (!db) return null; return new Promise(res => { try { const q = db.transaction('lists').objectStore('lists').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch { res(null); } }); }
+async function idbPut(k, v) { const db = await idbOpen(); if (!db) return; try { db.transaction('lists', 'readwrite').objectStore('lists').put(v, k); } catch {} }
+const NAME_ORDER = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+function setLiveLists(cats, streams) {
   S.liveCats = Array.isArray(cats) ? cats : [];
   S.live = (Array.isArray(streams) ? streams : []).map(s => ({
     ...s, stream_id: +s.stream_id, num: +s.num || 0,
     tv_archive: +s.tv_archive || 0, tv_archive_duration: +s.tv_archive_duration || 0
   }));
-  S.live.sort((a, b) => (a.num - b.num) || String(a.name).localeCompare(String(b.name)));
+  S.live.sort((a, b) => (a.num - b.num) || NAME_ORDER.compare(String(a.name), String(b.name)));
   S.liveById = new Map(S.live.map(s => [s.stream_id, s]));
+}
+async function fetchLiveRaw() {
+  const [cats, streams] = await Promise.all([api('get_live_categories', {}, true), api('get_live_streams', {}, true)]);
+  return { cats, streams };
+}
+// cached = true: use the saved copy when there is one (fresh download continues in the background)
+async function loadLive(cached) {
+  const key = 'live|' + accKey(), acc = S.acc;
+  const saved = cached ? await idbGet(key) : null;
+  const fresh = fetchLiveRaw();
+  if (saved && saved.cats && saved.streams) {
+    setLiveLists(JSON.parse(saved.cats), JSON.parse(saved.streams));
+    fresh.then(r => {
+      if (S.acc !== acc) return;
+      idbPut(key, Object.assign(r, { t: Date.now() }));
+      if (r.cats === saved.cats && r.streams === saved.streams) return;   // nothing changed
+      setLiveLists(JSON.parse(r.cats), JSON.parse(r.streams));
+      VIS_MEMO = null;
+      if (S.view === 'live' && !$('#search').value && $('#chans').scrollTop < 40 && !document.activeElement.closest?.('#liveCats,#chanItems')) { renderLiveCats(); renderChans(); }
+      else S.liveStale = true;    // redrawn the next time Live TV or a group is opened
+    }).catch(() => {});
+    return;
+  }
+  const r = await fresh;
+  setLiveLists(JSON.parse(r.cats), JSON.parse(r.streams));
+  idbPut(key, Object.assign(r, { t: Date.now() }));
 }
 
 function liveCatOptions() {
@@ -1380,6 +1437,17 @@ function renderLiveCats() {
   if (fb) { const p = isProvCat(S.liveCat), on = p && isFavCat(S.liveCat); fb.classList.toggle('hidden', !p); fb.textContent = on ? '★ Favourite group' : '☆ Favourite group'; fb.classList.toggle('on', on); }
   if (TV.on) tvTabindex($('#liveCats'));
 }
+// move the highlight to the chosen group without redrawing the whole list
+function markLiveCat() {
+  const box = $('#liveCats'), id = String(S.liveCat);
+  let hit = false;
+  for (const c of box.querySelectorAll('.cat.on')) c.classList.remove('on');
+  for (const c of box.querySelectorAll(`.cat[data-id="${CSS.escape(id)}"]`)) { c.classList.add('on'); hit = true; }
+  if (!hit) return renderLiveCats();
+  const sel = $('#catSelect'); if (sel.value !== id) sel.value = id;
+  const fb = $('#catFav');
+  if (fb) { const p = isProvCat(S.liveCat), on = p && isFavCat(S.liveCat); fb.classList.toggle('hidden', !p); fb.textContent = on ? '★ Favourite group' : '☆ Favourite group'; fb.classList.toggle('on', on); }
+}
 $('#liveCats').addEventListener('click', e => {
   const c = e.target.closest('.cat'); if (!c) return;
   if (e.target.closest('.cstar')) {
@@ -1395,10 +1463,12 @@ $('#liveCats').addEventListener('click', e => {
 $('#catFav').addEventListener('click', () => { if (isProvCat(S.liveCat)) { toggleFavCat(S.liveCat); renderLiveCats(); } });
 $('#catSelect').addEventListener('change', e => setLiveCat(e.target.value));
 async function setLiveCat(id) {
-  if (catBlocked('live', id) && !(await pinPrompt('Enter your PIN to open this category'))) return;
+  const locked = catBlocked('live', id);
+  if (locked && !(await pinPrompt('Enter your PIN to open this category'))) return;
   S.liveCat = id; LS.set('xp.lastCat.' + accKey(), id);
   $('#search').value = '';
-  renderLiveCats(); renderChans();
+  if (locked || S.liveStale) { S.liveStale = false; renderLiveCats(); } else markLiveCat();   // after a PIN the 🔒 marks change
+  renderChans();
 }
 
 function chanList() {
@@ -1414,23 +1484,26 @@ const npObserver = new IntersectionObserver(entries => {
 
 function renderChans() {
   chTipHide();
+  npObserver.disconnect(); chanMoreObs.disconnect();
   chanCur = chanList(); chanRendered = 0;
-  $('#chanItems').innerHTML = '';
+  $('#chanItems').textContent = '';
   if (!chanCur.length) $('#chanItems').innerHTML = `<div class="pad muted">${S.liveCat === 'fav' ? 'No favourite channels yet. Tap ☆ on a channel to add one, or ☆ next to a group on the left to pin the whole group.' : 'No channels found.'}</div>`;
   appendChans();
   $('#chans').scrollTop = 0;
   $('#chanCount').textContent = `${chanCur.length} channel${chanCur.length === 1 ? '' : 's'}`;
 }
 function appendChans() {
-  const end = Math.min(chanCur.length, chanRendered + 150);
+  const end = Math.min(chanCur.length, chanRendered + (chanRendered ? 80 : 60));   // small batches keep scrolling smooth
   const frag = document.createDocumentFragment();
   const favSet = new Set(favs().live.map(String));
   for (let i = chanRendered; i < end; i++) frag.appendChild(chanEl(chanCur[i], favSet));
   $('#chanItems').appendChild(frag); chanRendered = end;
+  if (chanRendered < chanCur.length) chanMoreObs.observe($('#chanItems').lastElementChild);
 }
-function maybeMoreChans(el) { if (chanRendered < chanCur.length && el.scrollTop + el.clientHeight > el.scrollHeight - 600) appendChans(); }
-$('#chans').addEventListener('scroll', e => maybeMoreChans(e.target), { passive: true });
-$('#viewLive').addEventListener('scroll', e => maybeMoreChans(e.target), { passive: true }); // mobile stacked layout
+// when one of the last rows comes near the screen, add the next 150 (no layout reads while scrolling)
+const chanMoreObs = new IntersectionObserver(entries => {
+  if (entries.some(e => e.isIntersecting)) { chanMoreObs.disconnect(); if (chanRendered < chanCur.length) appendChans(); }
+}, { rootMargin: '800px' });
 
 function chanEl(ch, favSet) {
   const d = document.createElement('div');
@@ -2255,6 +2328,7 @@ function renderGuide() {
   const n = Date.now();
   const nowLine = n >= d0 && n < d1 ? `<div class="g-now" id="gNowLine" style="left:${CHW + (n - d0) / 60000 * PPM}px"></div>` : '';
   $('#guideInner').style.width = (CHW + W) + 'px';
+  guideObserver.disconnect();
   $('#guideInner').innerHTML = head + (rows || '<div class="pad muted">No channels.</div>') + nowLine;
   $$('#guideInner .g-row').forEach(r => guideObserver.observe(r));
   scrollGuideToNow();
@@ -2509,7 +2583,7 @@ async function switchView(v, opts = {}) {
   if (v === 'radio') { radioOpen(); if (TV.on) setTimeout(() => tvFocusFirst(), 300); }
   if (v === 'debrid') { dbOpen(); if (TV.on) setTimeout(() => tvFocusFirst(), 300); }
   if (v === 'media') { mediaOpen(); if (TV.on) setTimeout(() => tvFocusFirst(), 300); }
-  if (v === 'live') { renderLiveCats(); renderChans(); if (S.sched) renderSchedule(false); }
+  if (v === 'live') { S.liveStale = false; renderLiveCats(); renderChans(); if (S.sched) renderSchedule(false); }
   if (v === 'guide') { S.guideCat = S.liveCat; renderGuide(); }
   if (v === 'rec') { await recRefresh(); renderRec(); if (TV.on) setTimeout(() => tvFocusFirst(), 50); }
   if (v === 'vod' || v === 'series') {
@@ -2721,8 +2795,8 @@ document.addEventListener('keydown', e => {
 
 /* ---------------- periodic refresh ---------------- */
 setInterval(() => {
-  if (!S.acc) return;
-  $$('#chanItems .ch').forEach(setBar);
+  if (!S.acc || document.hidden) return;
+  if (S.view === 'live') $$('#chanItems .ch').forEach(setBar);
   if (S.playing && S.playing.kind === 'live') updateInfo();
   if (S.view === 'live' && S.sched) renderSchedule(false);
   const nl = $('#gNowLine'); if (nl) nl.style.left = (CHW + (Date.now() - S.guideDay) / 60000 * PPM) + 'px';
@@ -3060,16 +3134,32 @@ let unlockedUntil = 0;
 const isUnlocked = () => !(S.profile && S.profile.kids) && Date.now() < unlockedUntil;
 function catLocked(type, catId) { const p = parental(); return !!p.pin && (p[type] || []).map(String).includes(String(catId)); }
 function catBlocked(type, catId) { return catLocked(type, catId) && !isUnlocked(); }
+// categories closed by the parental lock right now (null = none), read once per list
+function blockedCats(type) { if (isUnlocked()) return null; const p = parental(); return p.pin && (p[type] || []).length ? new Set(p[type].map(String)) : null; }
+let VIS_MEMO = null;   // visibleLive(S.live) is asked for several times per screen: reuse it until anything it depends on changes
 function visibleLive(list) {
-  const cp = chanPrefs(), h = new Set(cp.hidden.map(String)), hc = new Set(cp.hiddenCats.map(String));
-  const kc = kidsCats('live');
-  return list.filter(s => !h.has(String(s.stream_id)) && !hc.has(String(s.category_id)) && !catBlocked('live', s.category_id) && (!kc || kc.has(String(s.category_id))));
+  if (list === S.live) {
+    const k = [LS.raw(storeKey('chanprefs')), LS.raw(storeKey('parental')), S.profile && S.profile.id, S.profile && S.profile.kids, isUnlocked(), S.liveCats && S.liveCats.length].join('|');
+    if (VIS_MEMO && VIS_MEMO.list === list && VIS_MEMO.k === k) return VIS_MEMO.out;
+    const out = visibleLiveCalc(list); VIS_MEMO = { list, k, out }; return out;
+  }
+  return visibleLiveCalc(list);
 }
-function catVisible(items, type = S.catMode) { const kc = kidsCats(type); return (items || []).filter(s => !catBlocked(type, s.category_id) && (!kc || kc.has(String(s.category_id)))); }
+function visibleLiveCalc(list) {
+  const cp = chanPrefs(), h = new Set(cp.hidden.map(String)), hc = new Set(cp.hiddenCats.map(String));
+  const kc = kidsCats('live'), bc = blockedCats('live');
+  return list.filter(s => { const c = String(s.category_id); return !h.has(String(s.stream_id)) && !hc.has(c) && !(bc && bc.has(c)) && (!kc || kc.has(c)); });
+}
+function catVisible(items, type = S.catMode) { const kc = kidsCats(type), bc = blockedCats(type); return (items || []).filter(s => { const c = String(s.category_id); return !(bc && bc.has(c)) && (!kc || kc.has(c)); }); }
 // kids profile: only children's categories (when the provider has any)
+const KIDS_MEMO = new WeakMap();
 function kidsCats(type) {
   if (!(S.profile && S.profile.kids)) return null;
   const cats = type === 'live' ? S.liveCats : type === 'vod' ? S.vodCats : S.seriesCats;
+  if (cats && KIDS_MEMO.has(cats)) return KIDS_MEMO.get(cats);
+  const r = kidsCatsOf(cats); if (cats) KIDS_MEMO.set(cats, r); return r;
+}
+function kidsCatsOf(cats) {
   const k = (cats || []).filter(c => /\b(kid|kids|child|children|cartoon|junior|family|disney|nick|cbeebies|cbbc|boomerang|baby|toon|anima)/i.test(c.category_name || ''));
   return k.length ? new Set(k.map(c => String(c.category_id))) : null;
 }
