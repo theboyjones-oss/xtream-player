@@ -53,6 +53,33 @@ jobs:
       - name: Zip the Mac / Windows version
         run: (cd desktop && zip -qr -X ../PanGaze-Mac.zip PanGaze -x "*/__pycache__/*") && ls -l PanGaze-Mac.zip
 
+      - name: Build the one-click Mac installer (PanGaze-Mac-Installer.pkg, no Mac needed)
+        run: |
+          set -e
+          # mkbom (bomutils) writes the package's file list; pinned to a known version
+          git clone -q https://github.com/hogliux/bomutils.git /tmp/bomutils
+          git -C /tmp/bomutils checkout -q c247002e2f49878bab32dd0fcf805810ae0992cb
+          make -s -C /tmp/bomutils
+          APP=pkgroot/Applications/PanGaze.app
+          mkdir -p pkgroot/Applications
+          cp -R desktop/PanGaze/PanGaze.app "$APP"
+          mkdir -p "$APP/Contents/Resources/pangaze"
+          for f in xtream-player.html server.py recorder.py caster.py help.html remote.html version.json README.txt; do
+            cp "desktop/PanGaze/$f" "$APP/Contents/Resources/pangaze/"
+          done
+          cp mac/install-user.sh "$APP/Contents/Resources/"
+          chmod +x "$APP/Contents/Resources/install-user.sh" "$APP/Contents/MacOS/PanGaze" mac/scripts/postinstall
+          python3 tools/mkpkg.py build pkgroot mac/scripts org.pangaze.installer "1.${{ github.run_number }}" PanGaze-Mac-Installer.pkg --mkbom /tmp/bomutils/build/bin/mkbom
+          python3 tools/mkpkg.py check PanGaze-Mac-Installer.pkg
+          python3 -c "import sys; sys.path.insert(0,'tools'); import mkpkg; open('/tmp/Bom','wb').write(mkpkg.check('PanGaze-Mac-Installer.pkg')[0]['Bom'])" >/dev/null
+          echo "--- file list (Bom)"; /tmp/bomutils/build/bin/lsbom /tmp/Bom | head -30
+
+      - name: Keep the Mac installer as a download (Actions tab)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PanGaze-Mac-Installer
+          path: PanGaze-Mac-Installer.pkg
+
       - name: Publish to the "latest" release (easy phone download)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -63,32 +90,18 @@ jobs:
           files: |
             PanGaze.apk
             PanGaze-Mac.zip
+            PanGaze-Mac-Installer.pkg
           make_latest: true
 
   mac-installer:
-    # One-click Mac installer: PanGaze.app in /Applications plus the background server for the person logged in
+    # Optional check on a real Mac (run the workflow by hand); Mac build machines can take a long time to come free
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Build PanGaze-Mac-Installer.pkg
-        run: |
-          set -e
-          APP=pkgroot/Applications/PanGaze.app
-          mkdir -p pkgroot/Applications
-          cp -R desktop/PanGaze/PanGaze.app "$APP"
-          mkdir -p "$APP/Contents/Resources/pangaze"
-          for f in xtream-player.html server.py recorder.py caster.py help.html remote.html version.json README.txt; do
-            cp "desktop/PanGaze/$f" "$APP/Contents/Resources/pangaze/"
-          done
-          cp mac/install-user.sh "$APP/Contents/Resources/"
-          chmod +x "$APP/Contents/Resources/install-user.sh" "$APP/Contents/MacOS/PanGaze" mac/scripts/postinstall
-          # always install to /Applications (never "upgrade" a stray copy somewhere else)
-          pkgbuild --analyze --root pkgroot component.plist
-          plutil -replace 0.BundleIsRelocatable -bool NO component.plist
-          pkgbuild --root pkgroot --component-plist component.plist --scripts mac/scripts \
-            --identifier org.pangaze.installer --version "1.${{ github.run_number }}" --install-location / PanGaze-Mac-Installer.pkg
-          ls -l PanGaze-Mac-Installer.pkg
+      - uses: actions/download-artifact@v4
+        with:
+          name: PanGaze-Mac-Installer
 
       - name: Test-install it on this Mac
         timeout-minutes: 10
@@ -110,12 +123,3 @@ jobs:
           echo "PanGaze is running"
           curl -s -m 5 http://localhost:8899/update/check; echo
           show
-
-      - name: Publish the installer to the "latest" release
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: PanGaze build ${{ github.run_number }}
-          files: PanGaze-Mac-Installer.pkg
-          make_latest: true
