@@ -10,7 +10,9 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/PanGaze.log"
 URL="http://localhost:8899"
 ping_ok() { /usr/bin/curl -s -m 2 "$URL/__xp_ping" 2>/dev/null | grep -q xp-proxy; }
-say() { /usr/bin/osascript -e "display dialog \"$1\" with title \"PanGaze\" buttons {\"OK\"} default button \"OK\"$2" >/dev/null 2>&1; }
+QUIET=""; for a in "$@"; do [ "$a" = "--quiet" ] && QUIET=1; done
+# a message box that closes by itself after a minute, so nothing ever waits forever
+say() { [ -n "$QUIET" ] && { echo "PanGaze: $1"; return; }; /usr/bin/osascript -e "display dialog \"$1\" with title \"PanGaze\" buttons {\"OK\"} default button \"OK\" giving up after 60$2" >/dev/null 2>&1; }
 
 # 1. Python 3: Homebrew / python.org first, then Apple's (only real once the developer tools are installed)
 PY=""
@@ -57,7 +59,7 @@ if ! ping_ok; then
   say "PanGaze didn't start. The log may say why:\n$LOG" " with icon caution"
   exit 1
 fi
-if [ "$1" = "--open" ]; then
+if [ "$1" = "--open" ] && [ -z "$QUIET" ]; then
   if open -Ra Firefox >/dev/null 2>&1; then open -a Firefox "$URL"; else open "$URL"; fi
 fi
 exit 0

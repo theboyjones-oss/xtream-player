@@ -91,13 +91,16 @@ jobs:
           ls -l PanGaze-Mac-Installer.pkg
 
       - name: Test-install it on this Mac
+        timeout-minutes: 8
         run: |
           set -e
+          trap 'echo "--- install log"; cat /tmp/pangaze-install.log 2>/dev/null; echo "--- PanGaze log"; tail -40 "$HOME/Library/Logs/PanGaze.log" 2>/dev/null' EXIT
+          echo "console user: $(stat -f%Su /dev/console)"; which -a python3 || true
           sudo installer -pkg PanGaze-Mac-Installer.pkg -target /
           test -x /Applications/PanGaze.app/Contents/MacOS/PanGaze
           test -f /Applications/PanGaze.app/Contents/Resources/pangaze/server.py
           # no one is logged in on a build machine, so run the per-user set-up the way the package would
-          /bin/bash /Applications/PanGaze.app/Contents/Resources/install-user.sh
+          /bin/bash /Applications/PanGaze.app/Contents/Resources/install-user.sh --quiet
           test -f "$HOME/Library/LaunchAgents/org.pangaze.server.plist"
           test -f "$HOME/Library/Application Support/PanGaze/server.py"
           curl -s -m 5 http://localhost:8899/__xp_ping | grep -q xp-proxy && echo "PanGaze is running"
