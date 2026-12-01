@@ -230,6 +230,88 @@ def rewrite_playlist(text, base, suffix=""):
     return "\n".join(out) + "\n"
 
 
+# ---------------- updates from GitHub ----------------
+# version.json (next to this file) lists the build number and each file's SHA-256. The newest one is on GitHub;
+# "Update now" downloads the files that differ, checks each against its SHA-256, swaps them in and restarts.
+UPD_RAW = os.environ.get("PANGAZE_UPDATE_URL") or "https://raw.githubusercontent.com/theboyjones-oss/xtream-player/main/desktop/PanGaze/"
+UPD_CACHE = {"t": 0, "j": None}
+UPD_LOCK = threading.Lock()
+
+
+def local_version():
+    try:
+        with open(os.path.join(HERE, "version.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"build": 0, "files": {}}
+
+
+def remote_version(force=False):
+    if not force and UPD_CACHE["j"] and time.time() - UPD_CACHE["t"] < 3600:
+        return UPD_CACHE["j"]
+    req = urllib.request.Request(UPD_RAW + "version.json?t=%d" % time.time(), headers={"User-Agent": "PanGaze-updater"})
+    with urllib.request.urlopen(req, timeout=12) as r:
+        j = json.loads(r.read(200000).decode("utf-8"))
+    UPD_CACHE.update(t=time.time(), j=j)
+    return j
+
+
+def update_check():
+    cur = int(local_version().get("build") or 0)
+    try:
+        latest = int(remote_version().get("build") or 0)
+    except Exception as e:
+        return {"ok": False, "current": cur, "error": str(e)[:200]}
+    return {"ok": True, "current": cur, "latest": latest, "available": latest > cur}
+
+
+def update_apply():
+    if not UPD_LOCK.acquire(blocking=False):
+        return {"ok": False, "error": "An update is already running"}
+    try:
+        rv = remote_version(force=True)
+        lv = local_version()
+        if int(rv.get("build") or 0) <= int(lv.get("build") or 0):
+            return {"ok": True, "updated": [], "note": "Already up to date"}
+        fresh = {}
+        for name, sha in (rv.get("files") or {}).items():
+            if "/" in name or "\\" in name or name.startswith(".") or not re.match(r"^[A-Za-z0-9._ ()-]+$", name):
+                continue                                          # only plain files next to server.py
+            if (lv.get("files") or {}).get(name) == sha and os.path.exists(os.path.join(HERE, name)):
+                continue
+            req = urllib.request.Request(UPD_RAW + urllib.parse.quote(name) + "?t=%d" % time.time(), headers={"User-Agent": "PanGaze-updater"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = r.read(64 * 1024 * 1024)
+            if hashlib.sha256(data).hexdigest() != sha:
+                return {"ok": False, "error": "Download check failed for %s: nothing was changed" % name}
+            fresh[name] = data
+        for name, data in fresh.items():                         # every file checked: now swap them in
+            tmp = os.path.join(HERE, "." + name + ".new")
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, os.path.join(HERE, name))
+        tmp = os.path.join(HERE, ".version.json.new")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(rv, f, indent=1)
+        os.replace(tmp, os.path.join(HERE, "version.json"))
+        threading.Timer(1.0, restart_self).start()
+        return {"ok": True, "updated": sorted(fresh), "build": rv.get("build"), "restarting": True}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:300]}
+    finally:
+        UPD_LOCK.release()
+
+
+def restart_self():
+    """Start the new server.py in place of this one (same arguments)."""
+    print("  Updated: restarting PanGaze…")
+    try:
+        sys.stdout.flush()
+    except Exception:
+        pass
+    os.execv(sys.executable, [sys.executable] + sys.argv)
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "PanGaze/1.0"
 
@@ -458,6 +540,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.cast(parsed.path[6:], q)
         if parsed.path == "/audiofix/upload":
             return self.ffmpeg_upload()
+        if parsed.path == "/update/apply":
+            if not self.is_local() or self.foreign():          # only from this Mac's own PanGaze page
+                return self.send_json({"ok": False, "error": "Update from this computer"}, 403)
+            return self.send_json(update_apply())
         if parsed.path != "/sync":
             return self.send_text(404, "Not found")
         key = (urllib.parse.parse_qs(parsed.query).get("key") or [""])[0]
@@ -534,6 +620,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.cast(path[6:], {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()})
         if path == "/vpn":
             return self.send_json(dict(vpn_status(), ok=True))
+        if path == "/update/check":
+            return self.send_json(update_check())
         if path == "/proxy":
             qs = urllib.parse.parse_qs(parsed.query)
             return self.proxy((qs.get("url") or [""])[0], (qs.get("k") or [""])[0], (qs.get("h") or [""])[0] == "1")

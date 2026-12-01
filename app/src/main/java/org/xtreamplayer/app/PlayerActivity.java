@@ -195,7 +195,12 @@ public class PlayerActivity extends Activity {
         DefaultRenderersFactory rf = new DefaultRenderersFactory(this)
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER);
+        // start the picture after 1 s of video instead of 2.5 s (channel changes feel quicker); after a stall, 2.5 s
+        androidx.media3.exoplayer.DefaultLoadControl lc = new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(15_000, 50_000, 1_000, 2_500)
+                .build();
         player = new ExoPlayer.Builder(this, rf)
+                .setLoadControl(lc)
                 .setMediaSourceFactory(msf)
                 .setSeekBackIncrementMs(10_000)
                 .setSeekForwardIncrementMs(30_000)
@@ -244,8 +249,9 @@ public class PlayerActivity extends Activity {
             }
             @Override public void onPlayerError(PlaybackException e) {
                 // a format or codec ExoPlayer can't handle: carry on in MPV from the same spot
-                if (isDecodeError(e.errorCode) && toMpv()) return;
+                if (isDecodeError(e.errorCode) && toMpv(e.getErrorCodeName())) return;
                 if (live && retries < 30) {   // live streams drop: reconnect quietly
+                    if (retries == 0) log("info", "ExoPlayer", e.getErrorCodeName() + ": reconnecting");
                     retries++;
                     h.postDelayed(() -> { if (player != null) { player.prepare(); player.setPlayWhenReady(true); } }, Math.min(5000, 800L * retries));
                     return;
@@ -256,7 +262,7 @@ public class PlayerActivity extends Activity {
                     h.postDelayed(() -> { if (player != null) { player.seekTo(pos); player.prepare(); player.setPlayWhenReady(true); } }, 1200);
                     return;
                 }
-                if (toMpv()) return;
+                if (toMpv(e.getErrorCodeName())) return;
                 Toast.makeText(PlayerActivity.this, "Can't play this here (" + e.getErrorCodeName() + ")", Toast.LENGTH_LONG).show();
                 finishWith("error:" + e.getErrorCodeName());
             }
@@ -335,7 +341,14 @@ public class PlayerActivity extends Activity {
     }
 
     /** Hand the same item to MPV (Settings → Player engine "auto"), continuing where it stopped. */
-    private boolean toMpv() {
+    static void log(String kind, String player, String detail) {
+        try {
+            JSONObject o = new JSONObject().put("kind", kind).put("player", player).put("detail", detail);
+            MainActivity.js("window.xpLog && xpLog(" + JSONObject.quote(o.toString()) + ")");
+        } catch (Exception ignored) { }
+    }
+
+    private boolean toMpv(String why) {
         if (item == null || !"auto".equals(item.optString("engine", "auto")) || item.optBoolean("noMpv")) return false;
         try {
             JSONObject next = new JSONObject(item.toString());
@@ -343,6 +356,7 @@ public class PlayerActivity extends Activity {
             if (!live && player != null) next.put("start", Math.max(0, player.getCurrentPosition() / 1000));
             Intent i = new Intent(this, MpvActivity.class).putExtra("item", next.toString());
             reported = true;                       // the page keeps its state: MPV reports from here on
+            log("switch", "ExoPlayer", why + ": switched to MPV");
             startActivity(i);
             Toast.makeText(this, "Switching to the MPV player…", Toast.LENGTH_SHORT).show();
             finish();

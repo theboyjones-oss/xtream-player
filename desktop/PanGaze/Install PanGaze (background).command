@@ -39,7 +39,7 @@ fi
 
 # 3. Copy the app to a place macOS lets background programs read
 mkdir -p "$DEST" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
-for f in xtream-player.html server.py recorder.py caster.py help.html remote.html README.txt; do
+for f in xtream-player.html server.py recorder.py caster.py help.html remote.html version.json README.txt; do
   [ -f "$SRC/$f" ] && cp -f "$SRC/$f" "$DEST/$f"
 done
 # your saved data (sync, My Media folders, recordings list) moves across the first time only

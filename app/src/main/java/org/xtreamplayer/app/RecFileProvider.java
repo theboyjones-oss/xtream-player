@@ -23,6 +23,7 @@ public class RecFileProvider extends ContentProvider {
     private File fileFor(Uri uri) {
         String name = uri.getLastPathSegment();
         if (name == null || name.contains("/") || name.startsWith(".")) return null;
+        if (Updater.FILE.equals(name)) { File u = Updater.file(getContext()); return u.isFile() ? u : null; }   // downloaded update
         File f = new File(Recorder.get(getContext()).recDir(), name);
         return f.isFile() ? f : null;
     }
@@ -30,7 +31,9 @@ public class RecFileProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
 
     @Override
-    public String getType(Uri uri) { return Recorder.mimeFor(uri.getLastPathSegment()); }
+    public String getType(Uri uri) {
+        return Updater.FILE.equals(uri.getLastPathSegment()) ? "application/vnd.android.package-archive" : Recorder.mimeFor(uri.getLastPathSegment());
+    }
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {

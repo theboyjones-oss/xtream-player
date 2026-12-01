@@ -57,6 +57,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: PanGaze (latest build)
+          name: PanGaze build ${{ github.run_number }}
+          body: "PanGaze build ${{ github.run_number }}. The app checks this number to offer updates." 
           files: PanGaze.apk
           make_latest: true

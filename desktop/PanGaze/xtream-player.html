@@ -106,6 +106,7 @@ body.mini #mcastBar{bottom:auto;top:70px}
 .ch:hover{background:var(--panel)}
 .ch.on{background:var(--on)}
 .ch img,.ch .ph{width:44px;height:32px;object-fit:contain;flex-shrink:0;border-radius:4px;background:var(--deep)}
+.ini{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:5px;color:#fff;font-weight:700;letter-spacing:.3px;line-height:1;overflow:hidden;white-space:nowrap}
 .ch .meta{flex:1;min-width:0}
 .ch .nm{font-weight:600}
 .ch .num{color:var(--muted);font-weight:400;margin-right:4px;font-size:12px}
@@ -131,6 +132,7 @@ body.mini #mcastBar{bottom:auto;top:70px}
 #pgLoad .lArc{transform-origin:50% 50%;animation:sp 1.4s linear infinite;stroke:var(--accent)}
 #pgLoad .lLogo{position:absolute;inset:22.7%;border-radius:23%;background:#151c2b;border:1px solid #26304a;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700;font-size:clamp(11px,1.7cqw,22px);text-align:center;line-height:1.15;padding:6%;box-sizing:border-box;color:#fff}
 #pgLoad .lLogo img{width:100%;height:100%;object-fit:contain}
+#pgLoad .lIni{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,3.4cqw,44px);letter-spacing:.5px}
 #pgLoad .lLogo.poster{padding:0;inset:16%}#pgLoad .lLogo.poster img{object-fit:cover}
 #pgLoad .lText{display:flex;flex-direction:column;align-items:center;gap:clamp(3px,.7cqw,8px);max-width:88%;text-align:center}
 #pgLoad .lKind{font-size:clamp(11px,1.2cqw,15px);color:#9aa4b8;font-weight:500}#pgLoad .lKind b{color:var(--accent)}
@@ -677,6 +679,11 @@ body.kids .chcard{min-height:110px}
 @media (max-width:820px){ #rbSeek{width:110px} .qr{width:160px;height:160px} body.kids .card.poster{width:150px} }
 /* ---------- help ---------- */
 .hlpBox{padding:22px !important}
+.updCard{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 18px;padding:14px 18px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.plog{display:flex;flex-direction:column;gap:8px;margin-top:14px;max-height:60vh;overflow:auto}
+.plogRow{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.plogRow.error{border-color:rgba(239,68,68,.45)}
+.plogI{flex-shrink:0;width:22px;text-align:center}
 .hlpBox h1{margin:0 0 4px;font-size:24px}
 .hlpList{display:flex;flex-direction:column;gap:6px;margin-top:12px}
 .hlpH{text-align:left;font-weight:700;font-size:16px;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.3;align-items:center}
@@ -743,7 +750,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (g)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (h)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1332,7 +1339,7 @@ async function login(acc, remember) {
   try {
     let lists = null;
     const infoKey = 'xp.info.' + accKey(), saved = acc.type !== 'm3u' && LS.get(infoKey, null);
-    if (acc.type === 'm3u') { loading(true, 'Loading playlist…'); await loadM3U(acc); }
+    if (acc.type === 'm3u') { loading(true, 'Loading playlist…'); await loadM3U(acc, true); }
     else if (saved && saved.user_info) {
       // signed in before: start straight away with the saved account details, check them in the background
       S.info = saved;
@@ -1360,7 +1367,7 @@ async function login(acc, remember) {
     applyProfile(pickProfileId());
     // channels, plus up to 1.5 s for sync: the Mac may be out of reach (away from home), so don't wait for it
     const sync = syncNow(true);
-    await Promise.all([lists, Promise.race([sync, new Promise(r => setTimeout(r, 1500))])]);
+    await Promise.all([lists, epgCacheLoad(), Promise.race([sync, new Promise(r => setTimeout(r, 1500))])]);
     sync.then(changed => { if (changed && S.acc === acc) syncRedraw(); });
     applyProfile(pickProfileId());
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
@@ -1375,6 +1382,7 @@ async function login(acc, remember) {
     if (ch) { S.curChan = ch; selectChannelUI(ch); loadSchedule(ch); $('#playerMsg').textContent = `Last watched: ${ch.name}. ${TV.on ? 'Press OK on a channel to play.' : 'Tap a channel to play.'}`; }
     if (TV.on) setTimeout(() => tvFocusFirst(), 80);
     checkReminders();
+    if (!UPD.checked) { UPD.checked = true; setTimeout(updCheck, 4000); }
   } catch (e) {
     showLogin(e.message);
   } finally { loading(false); }
@@ -1396,6 +1404,25 @@ function accountCheck(acc, infoKey) {
   }).catch(() => {});
 }
 function syncRedraw() { renderLiveCats(); if (S.view === 'home') renderHome(); if (S.view === 'live') renderChans(); }
+
+/* channel logos: the provider's picture, or a coloured tile with the channel's initials when it's missing or broken */
+function chInitials(name) {
+  let n = String(name || '').replace(/^\s*(\|[^|]*\||\[[^\]]*\]|[A-Z]{2,3}\s*[:|-])\s*/, '')                // "UK: ", "|UK| ", "[UK] "
+    .replace(/\s\+\d\b/g, '').replace(/\b(F?HD|UHD|4K|SD|HEVC|H\.?265|50FPS|60FPS|RAW|VIP)\b/gi, '').replace(/[^\p{L}\p{N}\s&]/gu, ' ').trim();
+  const w = n.split(/\s+/).filter(Boolean);
+  if (!w.length) return '?';
+  if (/^[A-Z0-9&]{2,4}$/.test(w[0])) return w[0] + (w[1] && /^\d+$/.test(w[1]) ? w[1] : '');   // BBC, ITV, BBC 1
+  return (w[0][0] + (w[1] ? w[1][0] : (w[0][1] || ''))).toUpperCase();
+}
+function chHue(name) { let h = 0; for (const c of String(name || '')) h = (h * 31 + c.codePointAt(0)) % 360; return h; }
+function iniHtml(name, w, h) {
+  const t = chInitials(name);
+  return `<span class="ini" style="width:${w}px;height:${h}px;font-size:${Math.round(h * (t.length > 3 ? .34 : .42))}px;background:hsl(${chHue(name)} 40% 30%)" aria-hidden="true">${esc(t)}</span>`;
+}
+function chLogo(ch, w, h, lazy = true) {
+  return ch && ch.stream_icon ? `<img${lazy ? ' loading="lazy"' : ''} src="${esc(ch.stream_icon)}" alt="" data-n="${esc(ch.name)}" onerror="lgoFail(this,${w},${h})">` : iniHtml(ch && ch.name, w, h);
+}
+window.lgoFail = (img, w, h) => { const t = document.createElement('template'); t.innerHTML = iniHtml(img.dataset.n, w, h); img.replaceWith(t.content.firstChild); };
 
 /* ---------------- live channels ---------------- */
 /* channel lists kept on the device (IndexedDB) so the next start shows them at once;
@@ -1568,7 +1595,7 @@ function chanEl(ch, favSet) {
   const d = document.createElement('div');
   d.className = 'ch' + (S.curChan && S.curChan.stream_id === ch.stream_id ? ' on' : '');
   d.dataset.id = ch.stream_id; d.tabIndex = TV.on ? 0 : -1;
-  d.innerHTML = `${ch.stream_icon ? `<img loading="lazy" src="${esc(ch.stream_icon)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : '<div class="ph"></div>'}
+  d.innerHTML = `${chLogo(ch, 44, 32)}
     <div class="meta"><div class="nm ellip">${ch.num ? `<span class="num">${ch.num}</span>` : ''}${esc(ch.name)}${ch.tv_archive ? `<span class="arch" title="Catch-up: ${ch.tv_archive_duration} days">⟲${ch.tv_archive_duration}d</span>` : ''}</div>
     <div class="np ellip">&nbsp;</div><div class="bar"><i></i></div></div>
     <button class="star ${favSet.has(String(ch.stream_id)) ? 'on' : ''}" title="Favourite">${favSet.has(String(ch.stream_id)) ? '★' : '☆'}</button><button class="more" title="More: groups, hide…">⋯</button>`;
@@ -1645,9 +1672,38 @@ function normEpg(arr) {
 }
 const currentProg = (list, t = nowS()) => list.find(p => p.start <= t && p.stop > t) || null;
 
+/* guide data kept on the device: each channel's programmes, reused while they still cover the next 3 hours */
+const EPGC = { key: null, map: null, dirty: false, timer: 0 };
+async function epgCacheLoad() {
+  const key = 'epg|' + accKey(); EPGC.key = key; EPGC.map = null;
+  const v = await idbGet(key);
+  if (EPGC.key === key) EPGC.map = v && v.map instanceof Map ? v.map : new Map();
+}
+function epgCacheGet(id) {
+  const l = EPGC.map && EPGC.map.get(id), now = nowS();
+  if (!l || !l.length || l[l.length - 1].stop < now + 3 * 3600 || !l.some(p => p.start <= now && p.stop > now)) return null;
+  return l;
+}
+function epgCachePut(id, list) {
+  if (!EPGC.map || !list || !list.length) return;
+  const now = nowS();
+  EPGC.map.delete(id); EPGC.map.set(id, list.filter(p => p.stop > now - 3 * 3600));   // newest last
+  EPGC.dirty = true; clearTimeout(EPGC.timer); EPGC.timer = setTimeout(epgCacheSave, 8000);
+}
+function epgCacheSave() {
+  if (!EPGC.dirty || !EPGC.map || !EPGC.key) return;
+  EPGC.dirty = false;
+  const now = nowS();
+  for (const [k, l] of EPGC.map) if (!l.length || l[l.length - 1].stop < now) EPGC.map.delete(k);
+  while (EPGC.map.size > 3000) EPGC.map.delete(EPGC.map.keys().next().value);   // keep the 3,000 most recently used
+  idbPut(EPGC.key, { t: Date.now(), map: EPGC.map });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) epgCacheSave(); });
 function getShortEpg(id) {
   const c = S.epgShort.get(id);
   if (c && c.expires > nowS()) return c.p;
+  const kept = S.acc.type !== 'm3u' && epgCacheGet(id);
+  if (kept) { const e = { expires: (currentProg(kept) || {}).stop || nowS() + 600, p: Promise.resolve(kept) }; S.epgShort.set(id, e); return e.p; }
   const entry = { expires: nowS() + 120 };
   // reuse full EPG if we already have it
   const full = S.epgFull.get(id);
@@ -1660,12 +1716,14 @@ function getShortEpg(id) {
 function getFullEpg(id) {
   const c = S.epgFull.get(id);
   if (c && c.expires > nowS()) return c.p;
+  const kept = S.acc.type !== 'm3u' && epgCacheGet(id);
+  if (kept && kept.length > 4) { S.epgData.set(id, kept); const e = { expires: nowS() + 1800, p: Promise.resolve(kept) }; S.epgFull.set(id, e); return e.p; }
   const entry = { expires: nowS() + 1800 };
   entry.p = (S.acc.type === 'm3u' ? m3uEpg(id) : epgLimit(() => api('get_simple_data_table', { stream_id: id }))
     .then(d => normEpg(d && d.epg_listings))
     .then(list => list.length ? list : epgLimit(() => api('get_short_epg', { stream_id: id, limit: 50 })).then(d => normEpg(d && d.epg_listings))))
     .catch(() => []);
-  entry.p.then(list => { if (list.length) S.epgData.set(id, list); });
+  entry.p.then(list => { if (list.length) { S.epgData.set(id, list); if (S.acc.type !== 'm3u') epgCachePut(id, list); } });
   S.epgFull.set(id, entry);
   return entry.p;
 }
@@ -1814,11 +1872,12 @@ function loadShow(item) {
     }
   } else kind = { vod: 'Movie', episode: 'Episode', series: 'Series', recording: 'Recording', debrid: 'Debrid', media: 'My Media' }[item.kind] || 'Video';
   if (item.resumeAt > 30) prog = prog || 'Resuming from ' + fmtDur(item.resumeAt);
-  const logo = ch && ch.stream_icon ? `<img src="${esc(ch.stream_icon)}" alt="" onerror="this.replaceWith(document.createTextNode(this.parentNode.dataset.n))">`
-    : poster ? `<img src="${esc(poster)}" alt="" onerror="this.remove()">` : esc(name.slice(0, 14));
+  const ini = `<span class="lIni" style="background:hsl(${chHue(name)} 40% 30%)">${esc(chInitials(name))}</span>`;
+  const logo = ch && ch.stream_icon ? `<img src="${esc(ch.stream_icon)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('template'),{innerHTML:this.parentNode.dataset.ini}).content)">`
+    : poster ? `<img src="${esc(poster)}" alt="" onerror="this.remove()">` : ini;
   const step = item._step || 0;
   el.innerHTML = `<div class="lRing"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="100" fill="none" stroke="#1c2436" stroke-width="6"/><circle class="lArc" cx="110" cy="110" r="100" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="160 470"/></svg>
-    <div class="lLogo${poster ? ' poster' : ''}" data-n="${esc(name.slice(0, 14))}">${logo}</div></div>
+    <div class="lLogo${poster ? ' poster' : ''}" data-ini="${esc(ini)}">${logo}</div></div>
     <div class="lText"><div class="lKind">${kind}</div><div class="lName">${esc(name)}</div>${prog ? `<div class="lProg">${esc(prog)}</div>` : ''}${pct != null ? `<div class="lBar"><i style="width:${pct.toFixed(1)}%"></i></div>` : ''}</div>
     <div class="lSteps">${LOADSTEPS.map((t, i) => `<span class="${i < step ? 'done' : i === step ? 'now' : ''}"><i></i>${i < step || i ? t : (item._reconnects ? 'Reconnecting' : 'Connecting')}</span>`).join('')}</div>
     ${TV.on || IS_APP ? '<div class="lCancel">Press Back to cancel</div>' : ''}`;
@@ -1856,9 +1915,10 @@ function startStream(item) {
 
   if (isHls && window.Hls && Hls.isSupported()) {
     const big = S.settings.buffer === 'large';
+    const bw = +LS.get('xp.bw', 0);               // connection speed measured last time: start straight at the right quality
     hls = new Hls({
       enableWorker: true, lowLatencyMode: false, startFragPrefetch: true,
-      abrEwmaDefaultEstimate: 6e6,                 // assume a decent connection: start at good quality instead of switching up
+      abrEwmaDefaultEstimate: bw > 5e5 ? bw * 0.85 : 6e6, testBandwidth: !(bw > 5e5),
       backBufferLength: 30, maxBufferLength: big ? 60 : 30, maxMaxBufferLength: big ? 120 : 60,
       liveSyncDurationCount: big ? 4 : 3, maxBufferHole: 0.5, nudgeMaxRetry: 8,
       manifestLoadingTimeOut: 15000, manifestLoadingMaxRetry: 3, levelLoadingMaxRetry: 4, fragLoadingMaxRetry: 6, fragLoadingTimeOut: 30000
@@ -1870,6 +1930,8 @@ function startStream(item) {
     });
     hls.on(Hls.Events.MANIFEST_PARSED, () => { loadStep(1); video.play().catch(() => {}); });
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => audioBtnUpdate());
+    let bwSaved = 0;
+    hls.on(Hls.Events.FRAG_LOADED, () => { const e = hls && hls.bandwidthEstimate; if (e > 5e5 && Date.now() - bwSaved > 20000) { bwSaved = Date.now(); LS.set('xp.bw', Math.round(e)); } });
     hls.loadSource(absSrc);
     hls.attachMedia(video);
   } else if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -1877,7 +1939,7 @@ function startStream(item) {
   } else if (isTs && window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
     const big = S.settings.buffer === 'large';
     mts = mpegts.createPlayer({ type: 'mpegts', isLive: !!item.live, url: absSrc }, {
-      enableWorker: true, enableStashBuffer: true, stashInitialSize: big ? 1024 * 1024 : 256 * 1024,
+      enableWorker: true, enableStashBuffer: true, stashInitialSize: big ? 1024 * 1024 : item.live ? 96 * 1024 : 256 * 1024,   // live: start on a smaller first chunk
       liveBufferLatencyChasing: false, liveSync: false,          // no skipping ahead: smooth playback
       lazyLoad: !item.live, lazyLoadMaxDuration: 180, reuseRedirectedURL: true,
       autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 60, autoCleanupMinBackwardDuration: 30, fixAudioTimestampGap: true
@@ -1907,6 +1969,30 @@ function startStream(item) {
   }
   updateInfo();
 }
+/* playback problem log (this device only): failures, player switches, reconnects. Settings → Playback problems */
+function plogName(it) { return !it ? '' : it.ch ? (it.ch.num ? it.ch.num + ' · ' : '') + it.ch.name : (it.title || ''); }
+function plog(kind, it, detail, player) {
+  try {
+    const l = LS.get('xp.plog', []), what = plogName(it || S.playing), d = String(detail || '').slice(0, 240), now = Date.now();
+    const pl = player || (IS_APP && !(it && it._web) ? 'App player' : 'Web player');
+    if (l[0] && l[0].what === what && l[0].detail === d && l[0].player === pl && now - l[0].t < 120000) { l[0].n = (l[0].n || 1) + 1; l[0].t = now; }
+    else l.unshift({ t: now, kind, what, player: pl, detail: d });
+    LS.set('xp.plog', l.slice(0, 80));
+  } catch {}
+}
+window.xpLog = j => { try { const o = typeof j === 'string' ? JSON.parse(j) : j; plog(o.kind || 'info', S.playing, o.detail, o.player); } catch {} };
+function plogOpen() {
+  const l = LS.get('xp.plog', []), icon = { error: '⚠️', switch: '↪️', info: '↻' };
+  const fmt = t => { const d = new Date(t); return FMT_D.format(d) + ' ' + FMT_T.format(d); };
+  openModal(`<div class="pad" style="padding:22px"><h2 style="margin:0 0 4px">Playback problems</h2>
+    <div class="muted" style="font-size:13px">Streams on this device that failed, switched player or reconnected (newest first).</div>
+    <div class="plog">${l.length ? l.map(e => `<div class="plogRow ${e.kind}"><span class="plogI">${icon[e.kind] || '•'}</span><div><b>${esc(e.what || 'Unknown')}</b>${e.n > 1 ? ` <span class="muted">×${e.n}</span>` : ''}<div>${esc(e.detail)}</div><div class="muted" style="font-size:12px">${esc(fmt(e.t))} · ${esc(e.player)}</div></div></div>`).join('') : '<p class="muted">Nothing here: every stream has played without trouble.</p>'}</div>
+    ${l.length ? '<div class="row" style="margin-top:14px"><button id="plogCopy">Copy the list</button><button id="plogClear">Clear</button></div>' : ''}</div>`);
+  if ($('#plogCopy')) $('#plogCopy').onclick = () => copyText(l.map(e => `${fmt(e.t)}  ${e.kind.toUpperCase()}  ${e.player}  ${e.what}${e.n > 1 ? ' x' + e.n : ''}: ${e.detail}`).join('\n'));
+  if ($('#plogClear')) $('#plogClear').onclick = () => { LS.del('xp.plog'); plogOpen(); };
+  if (TV.on) tvTabindex($('#modal'));
+}
+
 /* if live TV stops moving for 10 s (network blip), reconnect quietly */
 let stallSince = 0, stallLastT = -1;
 setInterval(() => {
@@ -1916,7 +2002,7 @@ setInterval(() => {
   if (!stallSince) { stallSince = Date.now(); return; }
   if (Date.now() - stallSince > 10000 && performance.now() - it._t0 > 15000) {
     stallSince = 0; it._reconnects = (it._reconnects || 0) + 1;
-    if (it._reconnects <= 5) { toast('Reconnecting…', 1500); startStream({ ...it, _t0: 0 }); }
+    if (it._reconnects <= 5) { plog('info', it, 'Picture froze for 10 s, reconnected'); toast('Reconnecting…', 1500); startStream({ ...it, _t0: 0 }); }
   }
 }, 2000);
 /* live streams aren't supposed to end: if the provider closes the connection, reconnect straight away */
@@ -1924,6 +2010,7 @@ function liveReconnect(why) {
   const it = S.playing; if (!it || !it.live) return;
   it._reconnects = (it._reconnects || 0) + 1;
   if (it._reconnects > 6) return fallback(it, why || 'stream ended');
+  plog('info', it, (why || 'Stream ended') + ', reconnected');
   setTimeout(() => { if (S.playing === it) startStream({ ...it, _reconnects: it._reconnects }); }, 400);
 }
 video.addEventListener('ended', () => { if (S.playing && S.playing.live) liveReconnect('stream ended'); });
@@ -1931,13 +2018,15 @@ function fallback(item, why) {
   if (item.alt && item.alt !== item.url && !item._triedAlt) {
     const next = { ...item, url: item.alt, alt: null, _triedAlt: true, _recovered: false };
     toast('Trying alternative stream format…', 1800);
+    plog('switch', item, `${why}: trying the other stream format`);
     startStream(next); return;
   }
-  if (item.kind === 'live' && !item._backup && backupAcc()) { tryBackup(item).then(ok => { if (!ok && S.playing === item) fallbackErr(item, why); }); return; }
+  if (item.kind === 'live' && !item._backup && backupAcc()) { plog('switch', item, `${why}: trying the backup provider`); tryBackup(item).then(ok => { if (!ok && S.playing === item) fallbackErr(item, why); }); return; }
   fallbackErr(item, why);
 }
 function fallbackErr(item, why) {
   $('#playerMsg').classList.add('hidden'); loadHide();
+  plog('error', item, `Playback failed: ${why}`);
   const tips = item.kind === 'catchup'
     ? 'Catch-up failed. Try changing <b>Catch-up URL style</b>, <b>time zone</b> or <b>offset</b> in Settings.'
     : item.kind === 'vod' || item.kind === 'episode' || item.kind === 'recording' || item.kind === 'debrid'
@@ -1998,6 +2087,7 @@ function loadHideOnPicture(it) {
   setTimeout(() => {
     if (S.playing !== it || !it._loading) return;
     loadHide();
+    if (!video.videoWidth && !it.audioOnly) plog('error', it, 'Sound but no picture: the web player doesn\'t support this picture format');
     if (!video.videoWidth && !it.audioOnly) showErr('Playing the sound, but this video\'s picture format isn\'t supported here.' + (IS_APP ? ' Try Settings → <b>Video player</b> → App player.' : ' Try <b>VLC</b> or <b>IINA</b> from the buttons below the player.'));
   }, 6000);
 }
@@ -2432,7 +2522,7 @@ function renderGuide() {
   for (let m = 0; m < mins; m += 30) head += `<span style="left:${m * PPM}px">${fmtTime(d0 / 1000 + m * 60)}</span>`;
   head += `</div></div>`;
   const rows = list.map(ch => `<div class="g-row" data-id="${ch.stream_id}">
-      <div class="g-ch">${ch.stream_icon ? `<img loading="lazy" src="${esc(ch.stream_icon)}" alt="" onerror="this.style.visibility='hidden'">` : ''}<span class="ellip">${esc(ch.name)}${ch.tv_archive ? ' <span class="arch">⟲</span>' : ''}</span></div>
+      <div class="g-ch">${chLogo(ch, 36, 26)}<span class="ellip">${esc(ch.name)}${ch.tv_archive ? ' <span class="arch">⟲</span>' : ''}</span></div>
       <div class="g-progs" style="width:${W}px"><div class="g-empty">Loading…</div></div></div>`).join('');
   const n = Date.now();
   const nowLine = n >= d0 && n < d1 ? `<div class="g-now" id="gNowLine" style="left:${CHW + (n - d0) / 60000 * PPM}px"></div>` : '';
@@ -2797,6 +2887,8 @@ function openSettings() {
     <h3 style="margin:22px 0 0">👤 PanGaze account</h3>
     <div class="muted" style="font-size:12px">One account for all your devices. Sign in on a new phone, TV or computer and choose what to copy across: TV logins, settings, profiles, favourites, history, Debrid, Trakt and My Media. It's kept on your ${HOST()}.</div>
     <div id="sPga" style="margin-top:8px"></div>
+    <h3 style="margin:22px 0 0">Playback problems</h3>
+    <div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="font-size:13px;flex:1">Streams on this device that failed, switched player or reconnected.</span><button id="sPlog">Show (${LS.get('xp.plog', []).length})</button></div>
     <h3 style="margin:22px 0 0">Sync between devices</h3>
     <div class="muted" style="font-size:12px">Favourites, history, progress, reminders and groups sync through the player running on your ${HOST()} (server.py).</div>
     <div class="setgrid">
@@ -2858,6 +2950,7 @@ function openSettings() {
   $('#sPalette').onchange = () => { $('#sTheme').value = 'auto'; themeLive(); };
   $('#sTheme').onchange = themeLive; $('#sBg').onchange = themeLive;
   if ($('#sAfx')) $('#sAfx').onclick = () => afxOffer(true);
+  $('#sPlog').onclick = () => plogOpen();
   $('#sSyncNow').onclick = async () => {
     $('#sSyncState').textContent = 'Syncing…';
     const codeErr = await syncSaveForm();
@@ -3386,7 +3479,7 @@ function profileMenu() {
 function channelMenu(ch) {
   const cp = chanPrefs();
   openModal(`<div class="pad" style="padding:22px">
-    <div class="row">${ch.stream_icon ? `<img src="${esc(ch.stream_icon)}" style="width:54px;height:40px;object-fit:contain" onerror="this.remove()">` : ''}<h2 style="margin:0">${esc(ch.name)}</h2></div>
+    <div class="row">${chLogo(ch, 54, 40, false).replace('<img', '<img style="width:54px;height:40px;object-fit:contain"')}<h2 style="margin:0">${esc(ch.name)}</h2></div>
     <div class="row" style="flex-wrap:wrap;margin-top:16px">
       <button id="cmFav">${isFav('live', ch.stream_id) ? '★ Remove from favourite channels' : '☆ Add to favourite channels'}</button>
       ${isProvCat(ch.category_id) ? `<button id="cmFavCat">${isFavCat(ch.category_id) ? '★ Remove group from favourites' : '☆ Favourite the whole group'}: ${esc(((S.liveCats || []).find(c => String(c.category_id) === String(ch.category_id)) || {}).category_name || '')}</button>` : ''}
@@ -4061,6 +4154,7 @@ function renderHome() {
   const sub = [nextRem ? `Next reminder <b style="color:#c4b5fd">${fmtTime(nextRem.start)} ${esc(nextRem.title)}</b>` : '', recNow ? `Recording <b style="color:#fca5a5">${esc(recNow.title)}</b>` : ''].filter(Boolean).join(' · ');
   box.innerHTML = `<div class="hTop"><div><h1>${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name}</h1>${sub ? `<div class="hSub">${sub}</div>` : ''}</div>
       <div class="hNow"><div class="hClock" id="hClock">${homeClock()}</div><div class="hMeta"><span id="hDate">${homeDate()}</span><span id="vpnSlot">${vpnPill()}</span></div></div></div>`
+    + updCard()
     + homeTiles()
     + cardsRow('Pick up where you left off', contHtml)
     + (chHtml ? `<section class="hrow" id="hOnNow"><div class="hrowHead"><h3>${starter ? 'Live channels' : 'On now'}</h3><span class="hNote">${starter ? '' : 'Your favourites and recent channels · '}<button class="ghost" data-go="live" style="font-size:13px">All channels ›</button></span></div><div class="hcards">${chHtml}</div></section>` : '')
@@ -4184,7 +4278,7 @@ async function runSearch(q) {
   };
   const tiles = (list, mode) => list.map(m => { const img = mode === 'vod' ? m.stream_icon : m.cover; return `<button class="card poster" data-${mode}="${esc(mode === 'vod' ? m.stream_id : m.series_id)}"><span class="pimg" ${img ? `style="background-image:url('${esc(String(img).replace(/'/g, '%27'))}')"` : ''}>${img ? '' : '🎬'}</span><span class="ct ellip">${esc(m.name)}</span></button>`; }).join('');
   box.innerHTML = `<div class="srHead"><h2>Results for “${esc(q)}”</h2><button id="srClose" class="ghost">✕ Close search</button></div>`
-    + cardsRow(`Channels (${chans.length})`, chans.map(c => `<button class="card chcard" data-ch="${c.stream_id}"><span class="clogo">${c.stream_icon ? `<img src="${esc(c.stream_icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(c.name)}</b></span>${c.tv_archive ? `<span class="cu">⟲ ${c.tv_archive_duration}d</span>` : ''}</button>`).join(''))
+    + cardsRow(`Channels (${chans.length})`, chans.map(c => `<button class="card chcard" data-ch="${c.stream_id}"><span class="clogo">${chLogo(c, 52, 36)}<b>${esc(c.name)}</b></span>${c.tv_archive ? `<span class="cu">⟲ ${c.tv_archive_duration}d</span>` : ''}</button>`).join(''))
     + `<section class="hrow"><div class="hrowHead"><h3>Programmes (${progs.length})</h3><button id="srMore" class="ghost" style="font-size:12px">Search more channels' guides (${loadedGuides} of ${S.live.length} loaded)</button></div>
        <div class="srList">${progs.slice(0, 60).map(progRow).join('') || '<div class="muted pad">No programmes found in the loaded guides.</div>'}</div></section>`
     + (vodHits === null && S.acc.type !== 'm3u' ? '<div class="muted pad">Searching movies and series…</div>' : '')
@@ -4420,7 +4514,7 @@ function mvPicker(idx) {
   const draw = () => {
     const q = $('#mvq').value.trim().toLowerCase();
     $('#mvList').innerHTML = list.filter(c => !q || String(c.name).toLowerCase().includes(q)).slice(0, 80)
-      .map(c => `<button class="mvp-it" data-id="${c.stream_id}">${c.stream_icon ? `<img src="${esc(c.stream_icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="ellip">${c.num ? c.num + ' · ' : ''}${esc(c.name)}</span>${isFav('live', c.stream_id) ? '<span style="color:#facc15">★</span>' : ''}</button>`).join('');
+      .map(c => `<button class="mvp-it" data-id="${c.stream_id}">${chLogo(c, 40, 28)}<span class="ellip">${c.num ? c.num + ' · ' : ''}${esc(c.name)}</span>${isFav('live', c.stream_id) ? '<span style="color:#facc15">★</span>' : ''}</button>`).join('');
   };
   draw();
   $('#mvq').oninput = draw;
@@ -4481,8 +4575,23 @@ function loadXmltv() {
   if (xmltvPromise) return xmltvPromise;
   const url = S.acc.epg || S.m3uEpgUrl;
   if (!url) return (xmltvPromise = Promise.resolve(null));
-  toast('Loading the TV guide…', 2500);
+  const key = 'xmltv|' + url;
   xmltvPromise = (async () => {
+    // the guide read last time is used at once; when it's over 6 hours old a fresh one is read in the background
+    const saved = await idbGet(key);
+    if (saved && saved.data && saved.data.map instanceof Map && Date.now() - saved.t < 3 * 86400e3) {
+      if (Date.now() - saved.t > 6 * 3600e3) xmltvFetch(url).then(d => { if (d) { idbPut(key, { t: Date.now(), data: d }); xmltvPromise = Promise.resolve(d); S.epgFull.clear(); S.epgShort.clear(); } }).catch(() => {});
+      return saved.data;
+    }
+    toast('Loading the TV guide…', 2500);
+    const d = await xmltvFetch(url);
+    idbPut(key, { t: Date.now(), data: d });
+    return d;
+  })().catch(e => { toast('Could not load the TV guide: ' + e.message, 5000); return null; });
+  return xmltvPromise;
+}
+async function xmltvFetch(url) {
+  {
     const r = await fetch(P(url)); if (!r.ok) throw new Error('EPG HTTP ' + r.status);
     let buf = new Uint8Array(await r.arrayBuffer());
     if (buf[0] === 0x1f && buf[1] === 0x8b && window.DecompressionStream) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -4500,22 +4609,44 @@ function loadXmltv() {
     }
     for (const l of map.values()) l.sort((x, y) => x.start - y.start);
     return { map, names };
-  })().catch(e => { toast('Could not load the TV guide: ' + e.message, 5000); return null; });
-  return xmltvPromise;
+  }
 }
 async function m3uEpg(id) {
   const ch = S.liveById.get(id); const x = await loadXmltv(); if (!ch || !x) return [];
   const key = ch.epg_channel_id && x.map.has(ch.epg_channel_id) ? ch.epg_channel_id : x.names.get(String(ch.tvg_name || ch.name).toLowerCase());
   return (key && x.map.get(key)) || [];
 }
-async function loadM3U(acc) {
+async function fetchM3U(acc) {
   const r = await fetch(P(acc.url));
   if (!r.ok) throw new Error(`Playlist returned HTTP ${r.status}`);
   const text = await r.text();
   if (!/#EXTINF/i.test(text)) throw new Error('That address did not return an M3U playlist');
+  return text;
+}
+// cached = true: show the saved playlist at once and download the fresh one in the background (like loadLive)
+async function loadM3U(acc, cached) {
+  const key = 'm3u|' + acc.url;
+  const saved = cached ? await idbGet(key) : null;
+  const fresh = fetchM3U(acc);
+  if (saved && saved.text) {
+    useM3U(saved.text);
+    fresh.then(text => {
+      if (S.acc !== acc) return;
+      idbPut(key, { t: Date.now(), text });
+      if (text === saved.text) return;
+      useM3U(text); VIS_MEMO = null;
+      if (S.view === 'live' && !$('#search').value && $('#chans').scrollTop < 40) { renderLiveCats(); renderChans(); } else S.liveStale = true;
+    }).catch(() => {});
+    return;
+  }
+  const text = await fresh;
+  useM3U(text);
+  idbPut(key, { t: Date.now(), text });
+}
+function useM3U(text) {
   const pl = parseM3U(text);
   S.liveCats = pl.cats; S.live = pl.chans; S.m3uEpgUrl = pl.epgUrl;
-  S.live.sort((a, b) => (a.num - b.num) || String(a.name).localeCompare(String(b.name)));
+  S.live.sort((a, b) => (a.num - b.num) || NAME_ORDER.compare(String(a.name), String(b.name)));
   S.liveById = new Map(S.live.map(s => [s.stream_id, s]));
   S.info = { user_info: { auth: 1, status: 'Active', max_connections: '', allowed_output_formats: ['m3u8', 'ts'] }, server_info: { timezone: 'UTC' } };
   xmltvPromise = null;
@@ -5664,6 +5795,7 @@ window.xpNative = function (how, key, pos, dur) {
   const pct = dur ? pos / dur * 100 : 0;
   if (how === 'switch') { saveNativeResume(it, key, pos, dur); traktScrobble(it, 'stop', pct); return; }
   if (how.startsWith('error:')) {
+    plog('error', it, `Couldn't play (${how.slice(6)}): switched to the web player`, /MPV/.test(how) ? 'MPV' : 'ExoPlayer');
     toast('This one needs the web player — switching…', 2500);
     it._web = true;
     if (it.kind === 'live' || it.kind === 'catchup') startStream(it); else playVod(it);
@@ -5776,7 +5908,7 @@ async function renderForYou() {
     if (seq !== renderForYou.seq) return;
     const n = nowS();
     rows.push(cardsRow('On now for you', cands.map((c, i) => { const p = progs[i];
-      return `<button class="card chcard" data-ch="${c.stream_id}"><span class="clogo">${c.stream_icon ? `<img src="${esc(c.stream_icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(c.name)}</b></span>
+      return `<button class="card chcard" data-ch="${c.stream_id}"><span class="clogo">${chLogo(c, 52, 36)}<b>${esc(c.name)}</b></span>
         <span class="cs ellip np">${p ? esc(p.title) : '&nbsp;'}</span><span class="pbar"><i style="width:${p ? Math.min(100, (n - p.start) / (p.stop - p.start) * 100) : 0}%"></i></span></button>`; }).join('')));
   }
   // Trakt up next
@@ -6721,7 +6853,7 @@ async function kidsRows() {
   const films = (S.vod || []).filter(m => kc.has(String(m.category_id))).slice(0, 30);
   const lc = new Set((S.liveCats || []).filter(c => KID_RX.test(c.category_name)).map(c => String(c.category_id)));
   const chans = visibleLive(S.live.filter(c => lc.has(String(c.category_id)))).slice(0, 20);
-  return cardsRow('Kids channels', chans.map(c => `<button class="card chcard" data-ch="${c.stream_id}"><span class="clogo">${c.stream_icon ? `<img src="${esc(c.stream_icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(c.name)}</b></span></button>`).join(''))
+  return cardsRow('Kids channels', chans.map(c => `<button class="card chcard" data-ch="${c.stream_id}"><span class="clogo">${chLogo(c, 52, 36)}<b>${esc(c.name)}</b></span></button>`).join(''))
     + cardsRow('Kids films', films.map(m => `<button class="card poster" data-kvod="${esc(m.stream_id)}"><span class="pimg" ${m.stream_icon ? `style="background-image:url('${esc(String(m.stream_icon).replace(/'/g, '%27'))}')"` : ''}>${m.stream_icon ? '' : '🎬'}</span><span class="ct ellip">${esc(m.name)}</span></button>`).join(''));
 }
 $('#homeWrap').addEventListener('click', e => { const b = e.target.closest('[data-kvod]'); if (b) { const m = (S.vod || []).find(x => String(x.stream_id) === b.dataset.kvod); if (m) { S.catMode = 'vod'; openMovie(m); } } });
@@ -6791,6 +6923,59 @@ $('#lPairTv').addEventListener('click', pairModal);
 $('#lPga').addEventListener('click', () => pgaSignIn());
 $('#lPgaTv').addEventListener('click', () => pgaSignIn());
 $('#lHelpTv').addEventListener('click', () => $('#lHelp').click());
+
+/* ---------------- updates ----------------
+   App: compares its build number with the newest GitHub release and installs the new APK on request.
+   Mac: asks server.py, which compares version.json with GitHub and updates its own files. */
+const UPD = { api: 'https://api.github.com/repos/theboyjones-oss/xtream-player/releases/tags/latest',
+  apk: 'https://github.com/theboyjones-oss/xtream-player/releases/download/latest/PanGaze.apk', avail: null, state: '' };
+async function updCheck() {
+  try {
+    if (IS_APP) {
+      const [info, rel] = await Promise.all([nat('info'), fetch(UPD.api, { cache: 'no-store' }).then(r => r.ok ? r.json() : null)]);
+      const m = /build (\d+)/i.exec((rel && rel.name) || ''), latest = m ? +m[1] : 0, cur = +(info && info.versionCode) || 0;
+      UPD.avail = cur && latest > cur ? { build: latest } : null;
+    } else if (S.proxyAvailable) {
+      const j = await (await fetch('/update/check', { cache: 'no-store' })).json();
+      UPD.avail = j && j.available ? { build: j.latest } : null;
+    }
+  } catch { UPD.avail = null; }
+  if (UPD.avail && LS.get('xp.updLater', 0) === UPD.avail.build) UPD.avail = null;   // "Later" for this build
+  if (S.view === 'home') renderHome();
+}
+function updCard() {
+  if (!UPD.avail) return '';
+  const label = UPD.state || (IS_APP ? 'Install update' : 'Update now');
+  return `<div class="updCard" role="status"><div><b>A new version of PanGaze is ready</b><div class="muted" style="font-size:13px">${IS_APP ? 'Downloads and installs over this one: your settings stay.' : 'Updates PanGaze on this Mac and restarts it (a few seconds).'}</div></div>
+    <div class="row" style="flex-shrink:0"><button class="primary" id="updGo"${UPD.state ? ' disabled' : ''}>${esc(label)}</button><button id="updLater">Later</button></div></div>`;
+}
+function updSet(state) { UPD.state = state; const b = $('#updGo'); if (b) { b.textContent = state || (IS_APP ? 'Install update' : 'Update now'); b.disabled = !!state; } }
+window.xpUpdProg = p => {
+  if (p === -1) { updSet(''); toast('The update could not be downloaded. Try again later.', 4000); plog('error', null, 'Update download failed', 'Updater'); }
+  else if (p === -3) { updSet(''); toast('Allow PanGaze to install apps, then come back here.', 6000); }
+  else if (p === -4) { updSet(''); toast('PanGaze isn\'t allowed to install updates yet.', 4000); }
+  else if (p === 101) updSet('');
+  else updSet(p >= 0 ? `Downloading ${p}%` : 'Downloading…');
+};
+async function updInstall() {
+  if (IS_APP) { updSet('Downloading…'); try { await nat('update', { url: UPD.apk }); } catch { window.xpUpdProg(-1); } return; }
+  updSet('Updating…');
+  try {
+    const j = await (await fetch('/update/apply', { method: 'POST' })).json();
+    if (!j.ok) throw new Error(j.error || 'update failed');
+    updSet('Restarting…');
+    // wait for the restarted server, then reload the page
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 750));
+      try { const r = await fetch('/update/check', { cache: 'no-store' }); if (r.ok && (await r.json()).current >= (j.build || 0)) return location.reload(); } catch {}
+    }
+    location.reload();
+  } catch (e) { updSet(''); toast('Update failed: ' + e.message, 5000); }
+}
+$('#homeWrap').addEventListener('click', e => {
+  if (e.target.closest('#updGo')) updInstall();
+  else if (e.target.closest('#updLater')) { if (UPD.avail) LS.set('xp.updLater', UPD.avail.build); UPD.avail = null; renderHome(); }
+});
 
 /* ---------------- Help ---------------- */
 let helpDoc = null;

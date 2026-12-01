@@ -295,6 +295,7 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
             finishWith(live ? "ended" : (item.optString("next", "").isEmpty() ? "ended" : "next"));
         } else if (reason == 4) {      // error
             if (live && retries < 30) {
+                if (retries == 0) PlayerActivity.log("info", "MPV", "Stream dropped (error " + error + "): reconnecting");
                 retries++;
                 osd("Reconnecting…");
                 h.postDelayed(() -> { if (mpv != null && !isFinishing()) play(item.optString("url")); }, Math.min(5000, 800L * retries));
@@ -304,6 +305,7 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
                 h.postDelayed(() -> { if (mpv != null) { mpv.setPropertyString("start", String.valueOf((long) at)); play(item.optString("url")); } }, 1200);
             } else {
                 Toast.makeText(this, "MPV can't play this either (error " + error + ")", Toast.LENGTH_LONG).show();
+                PlayerActivity.log("error", "MPV", "Couldn't play (error " + error + ")");
                 finishWith("error:MPV_" + error);
             }
         }

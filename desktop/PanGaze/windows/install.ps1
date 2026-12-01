@@ -44,7 +44,7 @@ if (Test-PanGaze) {
 
 # 3. Copy the app; your data comes across the first time only
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
-foreach ($f in 'xtream-player.html','server.py','recorder.py','caster.py','help.html','remote.html','README.txt','PanGaze.ico','windows\open_pangaze.pyw') {
+foreach ($f in 'xtream-player.html','server.py','recorder.py','caster.py','help.html','remote.html','version.json','README.txt','PanGaze.ico','windows\open_pangaze.pyw') {
   $p = Join-Path $src $f
   if (Test-Path $p) { Copy-Item $p (Join-Path $dest (Split-Path $f -Leaf)) -Force }
 }

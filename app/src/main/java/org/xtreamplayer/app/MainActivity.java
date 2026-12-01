@@ -221,7 +221,14 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); NativeExtras.top = this; }
+    @Override protected void onResume() { super.onResume(); web.onResume(); NativeExtras.top = this; Updater.onResume(this); }
+
+    long versionCode() {
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+        } catch (Exception e) { return 0; }
+    }
 
     @Override
     protected void onNewIntent(Intent i) {
@@ -332,7 +339,11 @@ public class MainActivity extends Activity {
             JSONObject out = new JSONObject().put("ok", true);
             switch (cmd) {
                 case "info":
-                    out.put("tv", isTv()).put("sdk", Build.VERSION.SDK_INT).put("player", true).put("mpv", true);
+                    out.put("tv", isTv()).put("sdk", Build.VERSION.SDK_INT).put("player", true).put("mpv", true).put("versionCode", versionCode());
+                    break;
+                case "update":            // download the newest APK and open the installer
+                    Updater.start(this, in.optString("url"));
+                    out.put("ok", true);
                     break;
                 case "play": {
                     // MPV when asked for, or when MPV is already playing (channel up / down stays in it)
