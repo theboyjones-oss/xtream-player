@@ -679,7 +679,13 @@ body.kids .chcard{min-height:110px}
 .hlpBox{padding:22px !important}
 .hlpBox h1{margin:0 0 4px;font-size:24px}
 .hlpList{display:flex;flex-direction:column;gap:6px;margin-top:12px}
-.hlpH{text-align:left;font-weight:700;font-size:16px;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;width:100%}
+.hlpH{text-align:left;font-weight:700;font-size:16px;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.3;align-items:center}
+.hlpH::after{flex-shrink:0}
+.hlpBox{overflow-x:hidden}
+.hlpB{overflow-wrap:anywhere}
+.hlpB img,.hlpB video{max-width:100%;height:auto}
+.hlpB pre,.hlpB code{white-space:pre-wrap;word-break:break-word}
+.hlpB table{display:block;overflow-x:auto;max-width:100%}
 .hlpH::after{content:'›';color:var(--muted);transition:transform .2s}
 .hlpH.open::after{transform:rotate(90deg)}
 .hlpB{padding:4px 16px 12px;color:#d3dae2;line-height:1.6;font-size:15px}
@@ -737,7 +743,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (f)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (g)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
