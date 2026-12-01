@@ -150,6 +150,9 @@ body.mini #mcastBar{bottom:auto;top:70px}
 #playerErr{position:absolute;left:12px;right:12px;bottom:56px;background:rgba(127,29,29,.92);color:#fff;border-radius:8px;padding:10px 12px;font-size:13px}
 #playerErr button{margin-top:8px;margin-right:6px;font-size:12px;padding:4px 10px}
 #theaterClose{position:absolute;top:12px;right:12px;z-index:3;display:none;background:rgba(0,0,0,.6);border-color:#444}
+#audioBtn{position:absolute;top:12px;right:118px;z-index:3;display:none;background:rgba(0,0,0,.6);border-color:#444}
+body.theater #audioBtn.has{display:inline-flex;align-items:center;gap:6px}
+body.mini #audioBtn{display:none!important}
 #theaterTitle{position:absolute;top:14px;left:16px;z-index:3;display:none;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none}
 body.theater #viewLive{display:flex!important}
 body.theater #playerWrap{position:fixed;inset:0;z-index:100;max-height:none;aspect-ratio:auto;height:100%}
@@ -734,7 +737,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (c)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (d)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -785,6 +788,7 @@ body.tv .hlpB{font-size:17px}
             <div id="cuDays"></div>
             <div id="cuList"></div>
           </div>
+          <button id="audioBtn" title="Change the soundtrack" aria-label="Change the soundtrack">🔊 Audio</button>
           <button id="theaterClose">✕ Close</button>
           <div id="miniBar"><button data-m="open" title="Open">⤢</button><button data-m="close" title="Stop">✕</button></div>
           <div id="nextEp" class="hidden"></div>
@@ -1757,7 +1761,7 @@ function stopEngine() {
 }
 function stopPlayback() {
   try { saveResume(S.playing); } catch {}
-  loadHide(); stopEngine(); S.playing = null; closeCatchup(true); updateCuBtn(); hideNextEp(); toggleStats(false); applyRefresh(0);
+  loadHide(); stopEngine(); S.playing = null; audioBtnUpdate(); closeCatchup(true); updateCuBtn(); hideNextEp(); toggleStats(false); applyRefresh(0);
   document.body.classList.remove('mini');
   document.body.classList.remove('theater');
   $('#info').classList.add('hidden');
@@ -1811,7 +1815,7 @@ function startStream(item) {
   S.playing = item;
   stopEngine(); hideErr();
   $('#playerMsg').classList.add('hidden');
-  item._step = 0; loadShow(item);
+  item._step = 0; loadShow(item); audioBtnUpdate();
   $('#playerWrap').classList.remove('idle'); video.controls = !TV.on;
   const url = item.url;
   const isHls = item.ftype ? item.ftype === 'm3u8' : /\.m3u8($|\?)/i.test(url);
@@ -1835,6 +1839,7 @@ function startStream(item) {
       fallback(item, d.details || d.type);
     });
     hls.on(Hls.Events.MANIFEST_PARSED, () => { loadStep(1); video.play().catch(() => {}); });
+    hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => audioBtnUpdate());
     hls.loadSource(absSrc);
     hls.attachMedia(video);
   } else if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -4202,22 +4207,48 @@ async function popOut() {
   try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else await video.requestPictureInPicture(); }
   catch (e) { toast('Picture-in-picture isn\'t available here', 3000); }
 }
+// "English" rather than "audio_1" / "eng"
+let LANGN; try { LANGN = new Intl.DisplayNames(['en-GB'], { type: 'language' }); } catch {}
+const langName = l => { if (!l || l === 'und') return ''; try { return LANGN ? LANGN.of(l.replace('_', '-')) : l; } catch { return l; } };
+const trackName = (name, lang, i) => name && !/^(audio|track|stream)[\s_-]*\d+$/i.test(name) ? name : langName(lang) || `Soundtrack ${i + 1}`;
+const audioCodecName = c => /^mp4a/i.test(c) ? 'AAC' : /^ec-3/i.test(c) ? 'Dolby Digital Plus' : /^ac-3/i.test(c) ? 'Dolby Digital' : /^dts/i.test(c) ? 'DTS' : /^opus/i.test(c) ? 'Opus' : /^flac/i.test(c) ? 'FLAC' : String(c).toUpperCase();
 function trackLists() {
   const audio = [], subs = [];
   if (hls) {
-    (hls.audioTracks || []).forEach((t, i) => audio.push({ i, name: t.name || t.lang || `Track ${i + 1}`, lang: t.lang, on: i === hls.audioTrack }));
+    (hls.audioTracks || []).forEach((t, i) => audio.push({ i, name: trackName(t.name, t.lang, i) + (t.audioCodec ? ' · ' + audioCodecName(t.audioCodec) : '') + (t.channels ? ' ' + t.channels + 'ch' : ''), lang: t.lang, on: i === hls.audioTrack }));
     (hls.subtitleTracks || []).forEach((t, i) => subs.push({ i, name: t.name || t.lang || `Subtitles ${i + 1}`, lang: t.lang, on: i === hls.subtitleTrack }));
   } else {
-    if (video.audioTracks) for (let i = 0; i < video.audioTracks.length; i++) { const t = video.audioTracks[i]; audio.push({ i, name: t.label || t.language || `Track ${i + 1}`, lang: t.language, on: t.enabled }); }
+    if (video.audioTracks) for (let i = 0; i < video.audioTracks.length; i++) { const t = video.audioTracks[i]; audio.push({ i, name: trackName(t.label, t.language, i), lang: t.language, on: t.enabled }); }
     for (let i = 0; i < video.textTracks.length; i++) { const t = video.textTracks[i]; if (t.kind === 'subtitles' || t.kind === 'captions') subs.push({ i, name: t.label || t.language || `Subtitles ${i + 1}`, lang: t.language, on: t.mode === 'showing' }); }
   }
   return { audio, subs };
 }
+/* full-screen Audio button: shown when the stream has more than one soundtrack (or, in the app, for files
+   the web player can't switch, which the app player can) */
+function audioBtnUpdate() {
+  const b = $('#audioBtn'); if (!b) return;
+  const it = S.playing, n = it ? trackLists().audio.length : 0;
+  const appCan = IS_APP && it && !it.live && !hls && it.kind !== 'catchup';
+  b.classList.toggle('has', n > 1 || !!appCan);
+  b.textContent = n > 1 ? `🔊 Audio (${n})` : '🔊 Audio';
+}
+$('#audioBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  if (trackLists().audio.length > 1) return tracksMenu();
+  const it = S.playing; if (!it) return;
+  openModal(`<div class="pad" style="padding:22px"><h2 style="margin:0 0 8px">Soundtrack</h2>
+    <p class="muted" style="margin:0 0 14px">This player can't switch soundtracks in this file. The app player can, and it carries on from the same spot.</p>
+    <div class="row"><button class="primary" id="audToApp">Open in the app player</button><button id="audCancel">Not now</button></div></div>`);
+  $('#audCancel').onclick = closeModal;
+  $('#audToApp').onclick = () => { closeModal(); const next = { ...it, _web: false, resumeAt: Math.floor(video.currentTime || 0) }; stopPlayback(); nativePlay(next); };
+});
+video.addEventListener('loadedmetadata', audioBtnUpdate);
+if (video.audioTracks) { video.audioTracks.addEventListener('addtrack', audioBtnUpdate); video.audioTracks.addEventListener('removetrack', audioBtnUpdate); }
 function tracksMenu() {
   const { audio, subs } = trackLists();
   const subOff = !subs.some(s => s.on);
   openModal(`<div class="pad" style="padding:22px"><h2 style="margin:0 0 4px">Audio &amp; subtitles</h2>
-    <h3 style="margin:16px 0 6px">Audio</h3><div class="row" style="flex-wrap:wrap" id="trA">${audio.length > 1 ? audio.map(a => `<button data-a="${a.i}" class="${a.on ? 'primary' : ''}">${esc(a.name)}${a.lang && a.lang !== a.name ? ` (${esc(a.lang)})` : ''}</button>`).join('') : '<span class="muted">This stream has one audio track.</span>'}</div>
+    <h3 style="margin:16px 0 6px">Audio</h3><div class="row" style="flex-wrap:wrap" id="trA">${audio.length > 1 ? audio.map(a => `<button data-a="${a.i}" class="${a.on ? 'primary' : ''}">${esc(a.name)}${a.lang && langName(a.lang) && !a.name.includes(langName(a.lang)) ? ` (${esc(langName(a.lang))})` : ''}</button>`).join('') : '<span class="muted">This stream has one audio track.</span>'}</div>
     <h3 style="margin:16px 0 6px">Subtitles</h3><div class="row" style="flex-wrap:wrap" id="trS">${subs.length ? `<button data-s="-1" class="${subOff ? 'primary' : ''}">Off</button>` + subs.map(t => `<button data-s="${t.i}" class="${t.on ? 'primary' : ''}">${esc(t.name)}</button>`).join('') : '<span class="muted">No subtitles in this stream.</span>'}</div>${S.playing && S.playing.dbSubs && S.playing.dbSubs.length ? `
     <h3 style="margin:16px 0 6px">More subtitles <span class="muted" style="font-weight:400;font-size:12px">from your addons</span></h3><div class="row" style="flex-wrap:wrap" id="trO">${(() => { const seen = {}; return S.playing.dbSubs.map((x, i) => { const l = dbLang(x.lang); seen[l] = (seen[l] || 0) + 1; return seen[l] > 3 ? '' : `<button data-o="${i}">${esc(l)}${seen[l] > 1 ? ' ' + seen[l] : ''}</button>`; }).join(''); })()}</div>` : ''}</div>`);
   $('#trA').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const i = +b.dataset.a;

@@ -118,10 +118,10 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
         playBtn.setOnClickListener(v -> togglePause());
         Button fwd30 = pill("30s ⏩", false);
         fwd30.setOnClickListener(v -> seekBy(30));
-        Button audio = pill("Audio", false);
-        audio.setOnClickListener(v -> cycle("aid", "Audio"));
+        Button audio = pill("🔊 Audio", false);
+        audio.setOnClickListener(v -> trackMenu("audio"));
         Button subs = pill("Subtitles", false);
-        subs.setOnClickListener(v -> cycle("sid", "Subtitles"));
+        subs.setOnClickListener(v -> trackMenu("sub"));
         btns.addView(back10); btns.addView(playBtn); btns.addView(fwd30); btns.addView(audio); btns.addView(subs);
         controls.addView(btns);
         root.addView(controls, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
@@ -340,6 +340,58 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
         if (mpv == null || live) return;
         mpv.command(new String[]{"seek", String.valueOf(s), "relative"});
         showControls(true);
+    }
+
+    /** Pick a soundtrack or subtitle from a list (language, title, sound format, channels). */
+    private void trackMenu(String type) {
+        if (mpv == null) return;
+        Integer count = mpv.getPropertyInt("track-list/count");
+        java.util.List<String> ids = new java.util.ArrayList<>(), names = new java.util.ArrayList<>();
+        int sel = -1;
+        if ("sub".equals(type)) { ids.add("no"); names.add("Off"); }
+        for (int i = 0; count != null && i < count; i++) {
+            String b = "track-list/" + i + "/";
+            if (!type.equals(mpv.getPropertyString(b + "type"))) continue;
+            Integer id = mpv.getPropertyInt(b + "id");
+            if (id == null) continue;
+            String lang = mpv.getPropertyString(b + "lang"), title = mpv.getPropertyString(b + "title"), codec = mpv.getPropertyString(b + "codec");
+            Integer ch = mpv.getPropertyInt(b + "demux-channel-count");
+            StringBuilder s = new StringBuilder();
+            String ln = lang == null ? null : new java.util.Locale(lang).getDisplayLanguage(java.util.Locale.UK);
+            if (title != null && !title.isEmpty()) { s.append(title); if (ln != null && !title.toLowerCase().contains(ln.toLowerCase())) s.append(" (").append(ln).append(")"); }
+            else s.append(ln != null ? ln : ("audio".equals(type) ? "Soundtrack " : "Subtitles ") + id);
+            if (codec != null) s.append(" · ").append(codecName(codec));
+            if (ch != null && ch > 0) s.append(ch == 6 ? " 5.1" : ch == 8 ? " 7.1" : ch == 2 ? " stereo" : " " + ch + "ch");
+            ids.add(String.valueOf(id)); names.add(s.toString());
+            Boolean on = mpv.getPropertyBoolean(b + "selected");
+            if (on != null && on) sel = ids.size() - 1;
+        }
+        if ("sub".equals(type) && sel < 0) sel = 0;
+        if (ids.size() <= ("sub".equals(type) ? 1 : 0)) { osd("audio".equals(type) ? "Only one soundtrack" : "No subtitles in this video"); return; }
+        h.removeCallbacks(hideControls);
+        String prop = "audio".equals(type) ? "aid" : "sid";
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("audio".equals(type) ? "Soundtrack" : "Subtitles")
+                .setSingleChoiceItems(names.toArray(new String[0]), sel, (d, k) -> { mpv.setPropertyString(prop, ids.get(k)); d.dismiss(); })
+                .setOnDismissListener(d -> showControls(true))
+                .show();
+    }
+
+    private static String codecName(String c) {
+        switch (c) {
+            case "eac3": return "Dolby Digital Plus";
+            case "ac3": return "Dolby Digital";
+            case "truehd": return "Dolby TrueHD";
+            case "dts": return "DTS";
+            case "aac": return "AAC";
+            case "opus": return "Opus";
+            case "flac": return "FLAC";
+            case "mp3": return "MP3";
+            case "subrip": return "SRT";
+            case "ass": return "styled (ASS)";
+            case "hdmv_pgs_subtitle": return "PGS";
+            default: return c.toUpperCase();
+        }
     }
 
     private void cycle(String prop, String label) {

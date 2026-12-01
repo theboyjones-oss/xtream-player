@@ -29,6 +29,9 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
@@ -62,7 +65,7 @@ public class PlayerActivity extends Activity {
     private PlayerView view;
     private TextView titleView, subView;
     private LinearLayout topBar;
-    private Button skipBtn, nextBtn;
+    private Button skipBtn, nextBtn, audioBtn;
     private JSONObject item;
     private String key = "";
     private boolean live, reported, nextShown;
@@ -103,8 +106,15 @@ public class PlayerActivity extends Activity {
         subView = new TextView(this);
         subView.setTextColor(0xFFCBD5E1);
         subView.setTextSize(15);
-        topBar.addView(titleView);
-        topBar.addView(subView);
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.addView(titleView);
+        titles.addView(subView);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        audioBtn = pill("🔊 Audio");                 // only when there is more than one soundtrack
+        audioBtn.setOnClickListener(v -> audioMenu());
+        topBar.addView(audioBtn);
         root.addView(topBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         skipBtn = pill("Skip intro ⏭");
@@ -251,6 +261,11 @@ public class PlayerActivity extends Activity {
                 finishWith("error:" + e.getErrorCodeName());
             }
             @Override public void onVideoSizeChanged(VideoSize v) { matchFrameRate(); }
+            @Override public void onTracksChanged(Tracks t) {
+                int n = audioTracks().size();
+                audioBtn.setVisibility(n > 1 ? View.VISIBLE : View.GONE);
+                audioBtn.setText("🔊 Audio (" + n + ")");
+            }
         });
         long start = item.optLong("start", 0) * 1000;
         player.setMediaItem(mb.build(), live ? C.TIME_UNSET : start);
@@ -258,6 +273,59 @@ public class PlayerActivity extends Activity {
         player.setPlayWhenReady(true);
         view.showController();
         view.requestFocus();
+    }
+
+    /** Every soundtrack in the file: [group index, track index]. */
+    private List<int[]> audioTracks() {
+        List<int[]> out = new ArrayList<>();
+        if (player == null) return out;
+        List<Tracks.Group> groups = player.getCurrentTracks().getGroups();
+        for (int g = 0; g < groups.size(); g++) {
+            Tracks.Group gr = groups.get(g);
+            if (gr.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int t = 0; t < gr.length; t++) out.add(new int[]{g, t});
+        }
+        return out;
+    }
+
+    static String audioLabel(Format f) {
+        StringBuilder s = new StringBuilder();
+        String lang = f.language == null || "und".equals(f.language) ? null : new java.util.Locale(f.language).getDisplayLanguage(java.util.Locale.UK);
+        if (f.label != null && !f.label.isEmpty()) s.append(f.label); else if (lang != null) s.append(lang); else s.append("Soundtrack");
+        if (f.label != null && lang != null && !f.label.toLowerCase().contains(lang.toLowerCase())) s.append(" (").append(lang).append(")");
+        String m = f.sampleMimeType == null ? "" : f.sampleMimeType;
+        String codec = m.contains("eac3") ? "Dolby Digital Plus" : m.contains("ac3") ? "Dolby Digital" : m.contains("ac4") ? "Dolby AC-4"
+                : m.contains("true-hd") ? "Dolby TrueHD" : m.contains("dts") ? "DTS" : m.contains("mp4a") || m.contains("aac") ? "AAC"
+                : m.contains("opus") ? "Opus" : m.contains("flac") ? "FLAC" : m.contains("mpeg") ? "MP3" : "";
+        if (!codec.isEmpty()) s.append(" · ").append(codec);
+        if (f.channelCount == 6) s.append(" 5.1"); else if (f.channelCount == 8) s.append(" 7.1"); else if (f.channelCount == 2) s.append(" stereo"); else if (f.channelCount > 0) s.append(" ").append(f.channelCount).append("ch");
+        return s.toString();
+    }
+
+    private void audioMenu() {
+        List<int[]> list = audioTracks();
+        if (player == null || list.isEmpty()) return;
+        List<Tracks.Group> groups = player.getCurrentTracks().getGroups();
+        String[] names = new String[list.size()];
+        int sel = -1;
+        for (int k = 0; k < list.size(); k++) {
+            Tracks.Group gr = groups.get(list.get(k)[0]);
+            int t = list.get(k)[1];
+            names[k] = audioLabel(gr.getTrackFormat(t)) + (gr.isTrackSupported(t) ? "" : "  (needs the MPV player)");
+            if (gr.isTrackSelected(t)) sel = k;
+        }
+        view.setControllerShowTimeoutMs(-1);
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Soundtrack")
+                .setSingleChoiceItems(names, sel, (d, k) -> {
+                    Tracks.Group gr = player.getCurrentTracks().getGroups().get(list.get(k)[0]);
+                    TrackGroup tg = gr.getMediaTrackGroup();
+                    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                            .setOverrideForType(new TrackSelectionOverride(tg, list.get(k)[1])).build());
+                    d.dismiss();
+                })
+                .setOnDismissListener(d -> view.setControllerShowTimeoutMs(4000))
+                .show();
     }
 
     private static boolean isDecodeError(int code) {
