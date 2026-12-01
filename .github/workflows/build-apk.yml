@@ -67,7 +67,7 @@ jobs:
 
   mac-installer:
     # One-click Mac installer: PanGaze.app in /Applications plus the background server for the person logged in
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
