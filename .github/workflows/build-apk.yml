@@ -39,6 +39,13 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk PanGaze.apk
 
+      - name: What's inside (size, native players, signature)
+        run: |
+          ls -l PanGaze.apk
+          unzip -l PanGaze.apk | grep -E ' lib/' | awk '{print $1, $4}'
+          for c in MpvActivity dev/jdtech/mpv/MPVLib decoder/ffmpeg/FfmpegAudioRenderer; do printf "%s: " "$c"; unzip -p PanGaze.apk 'classes*.dex' | grep -a -c "$c" || true; done
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs PanGaze.apk | grep -E 'DN|SHA-256' | head -3
+
       - name: Keep build as a download (Actions tab)
         uses: actions/upload-artifact@v4
         with:
