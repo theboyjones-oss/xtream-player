@@ -822,7 +822,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.client_address[0] not in ("127.0.0.1", "::1"):
                 return self.send_json({"ok": False, "error": "Install ffmpeg on the Mac itself"}, 403)
             return self.send_json(afx_install() if action == "install" else afx_download())
-        if action:
+        if action not in ("", "tracks"):
             return self.send_text(404, "Not found")
         ff = recorder_mod.find_ffmpeg()
         url = q.get("url") or ""
@@ -832,6 +832,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             url = "http://127.0.0.1:%d%s" % (self.server.server_address[1], url)
         if not re.match(r"^https?://", url):
             return self.send_text(400, "Bad url")
+        if action == "tracks":
+            return self.send_json(afx_tracks(ff, url))
         try:
             t = max(0.0, float(q.get("t") or 0))
         except ValueError:
@@ -841,7 +843,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             cmd += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
             if ARGS.insecure:
                 cmd += ["-tls_verify", "0"]
-        cmd += ["-ss", "%.3f" % t, "-i", url, "-vn", "-sn", "-dn",
+        try:
+            a = max(0, int(q.get("a") or 0))         # which soundtrack (0 = the first)
+        except ValueError:
+            a = 0
+        cmd += ["-ss", "%.3f" % t, "-i", url, "-map", "0:a:%d" % a, "-vn", "-sn", "-dn",
                 "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000", "-f", "adts", "pipe:1"]
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0, **recorder_mod.NOWIN)
@@ -1501,6 +1507,46 @@ def find_brew():
         if c and os.path.exists(c):
             return c
     return None
+
+
+AFX_TRACKS = {}
+
+
+def afx_tracks(ff, url):
+    """The film's soundtracks, from ffmpeg's description of the file (language, title, format, channels)."""
+    hit = AFX_TRACKS.get(url)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    cmd = [ff, "-hide_banner", "-nostdin"]
+    if not url.startswith("http://127.0.0.1"):
+        cmd += ["-reconnect", "1", "-reconnect_delay_max", "3"]
+        if ARGS.insecure:
+            cmd += ["-tls_verify", "0"]
+    cmd += ["-i", url]
+    try:
+        out = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25, **recorder_mod.NOWIN).stderr.decode("utf-8", "replace")
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200], "tracks": []}
+    tracks, cur = [], None
+    for line in out.splitlines():
+        m = re.match(r"\s*Stream #0:(\d+)(?:\[[^\]]*\])?(?:\(([^)]*)\))?: (\w+): (.*)", line)
+        if m:
+            cur = None
+            if m.group(3) == "Audio":
+                d = m.group(4)
+                codec = re.split(r"[ ,]", d, 1)[0]
+                prof = re.match(r"\w+ \(([^)]*)\)", d)
+                ch = re.search(r"Hz, ([^,]+)", d)
+                cur = {"n": len(tracks), "lang": (m.group(2) or "").strip(), "codec": codec, "profile": prof.group(1) if prof else "",
+                       "channels": (ch.group(1).strip() if ch else ""), "title": "", "default": "(default)" in d}
+                tracks.append(cur)
+            continue
+        t = re.match(r"\s+title\s*:\s*(.+)", line)
+        if t and cur is not None and not cur["title"]:
+            cur["title"] = t.group(1).strip()
+    res = {"ok": True, "tracks": tracks}
+    AFX_TRACKS[url] = (time.time(), res)
+    return res
 
 
 def afx_status():

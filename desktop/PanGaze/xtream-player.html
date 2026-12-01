@@ -756,7 +756,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (j)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (k)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -2140,7 +2140,7 @@ function saveResume(it) {
    browsers can't play, so the picture runs in silence. When that happens, server.py
    converts just the soundtrack with ffmpeg and we play it in step with the picture.
    ========================================================= */
-const AFX = { el: new Audio(), on: false, base: 0, src: '', syncing: false, wantPlay: false, info: null, tried: '', loop: 0 };
+const AFX = { el: new Audio(), on: false, base: 0, src: '', syncing: false, wantPlay: false, info: null, tried: '', loop: 0, a: 0, mutedVideo: false };
 AFX.el.preload = 'auto';
 async function afxCheck() {
   if (!S.proxyAvailable || IS_APP) return null;
@@ -2180,10 +2180,10 @@ video.addEventListener('playing', () => {
     else if (AFX.tried !== key) { AFX.tried = key; afxOffer(); }
   }, 2500);
 });
-function afxUrl(at) { return '/audiofix?' + new URLSearchParams({ url: AFX.src, t: at.toFixed(2) }); }
-function afxStart(src) {
-  AFX.on = true; AFX.src = src;
-  AFX.el.volume = video.volume; AFX.el.muted = video.muted;
+function afxUrl(at) { return '/audiofix?' + new URLSearchParams({ url: AFX.src, t: at.toFixed(2), a: AFX.a || 0 }); }
+function afxStart(src, track) {
+  AFX.on = true; AFX.src = src; AFX.a = track || 0;
+  AFX.el.volume = video.volume; AFX.el.muted = AFX.mutedVideo ? false : video.muted;
   afxResync();
   clearInterval(AFX.loop); AFX.loop = setInterval(afxTick, 400);
   $('#playerWrap').classList.add('afx');
@@ -2218,6 +2218,44 @@ function afxResync() {
   clearTimeout(AFX.failT);
   AFX.failT = setTimeout(fail, 25000);
 }
+/* choosing a soundtrack on the Mac: Firefox can't switch the soundtracks inside a film file, so the Mac lists
+   them (ffmpeg) and plays the chosen one in step with the picture, like the Sound fix. Remembered per film. */
+const MACTR = { src: '', tracks: [] };
+const macCanPick = it => !IS_APP && S.proxyAvailable && it && !it.live && !hls && it.kind !== 'catchup' && !!afxSource();
+async function macTracks() {
+  const src = afxSource(); if (!src) return null;
+  if (MACTR.src === src && MACTR.tracks.length) return MACTR;
+  if (!afxReady()) await afxCheck();
+  if (!afxReady()) return { needFfmpeg: true, tracks: [] };
+  const j = await (await fetch('/audiofix/tracks?' + new URLSearchParams({ url: src }), { cache: 'no-store' })).json();
+  MACTR.src = src; MACTR.tracks = (j && j.tracks) || [];
+  return MACTR;
+}
+const CODEC_NAMES = { aac: 'AAC', ac3: 'Dolby Digital', eac3: 'Dolby Digital Plus', truehd: 'Dolby TrueHD', mp3: 'MP3', opus: 'Opus', flac: 'FLAC', vorbis: 'Vorbis', pcm_s16le: 'PCM', mp2: 'MP2' };
+function macTrackLabel(t) {
+  const codec = t.codec === 'dts' ? (/MA|HD/.test(t.profile) ? 'DTS-HD' : 'DTS') : (CODEC_NAMES[t.codec] || String(t.codec).toUpperCase());
+  const ch = String(t.channels).replace(/\(.*\)/, '');
+  return `${langName(t.lang) || 'Soundtrack ' + (t.n + 1)}${t.title ? ' · ' + t.title : ''} · ${codec}${ch ? ' ' + ch : ''}`;
+}
+const macDefaultTrack = () => Math.max(0, MACTR.tracks.findIndex(t => t.default));
+const macCurrentTrack = () => AFX.on ? AFX.a : macDefaultTrack();
+function macPickTrack(n, remember = true) {
+  const it = S.playing, src = afxSource(); if (!it || !src) return;
+  if (remember && it.resumeKey) { const m = LS.get('xp.afxTrack', {}); if (n === macDefaultTrack()) delete m[it.resumeKey]; else m[it.resumeKey] = n; LS.set('xp.afxTrack', m); }
+  if (n === macDefaultTrack() && AFX.on && AFX.mutedVideo) { afxStop(); toast('Soundtrack changed', 1500); return; }   // back to the film's own sound
+  if (n === macDefaultTrack() && !AFX.on) return;
+  if (!AFX.mutedVideo) { AFX.mutedVideo = true; video.muted = true; }
+  if (AFX.on) { AFX.a = n; afxResync(); } else afxStart(src, n);
+  toast('Soundtrack changed', 1500);
+}
+// a film that had another soundtrack chosen last time starts with it again
+video.addEventListener('playing', () => {
+  const it = S.playing; if (!it || !it.resumeKey || it._trackDone || !macCanPick(it)) return;
+  it._trackDone = true;
+  const want = LS.get('xp.afxTrack', {})[it.resumeKey];
+  if (want == null) return;
+  macTracks().then(r => { if (r && r.tracks[want] && S.playing === it) macPickTrack(want, false); }).catch(() => {});
+});
 function afxUnhook() {
   if (!AFX.hooks) return;
   AFX.el.removeEventListener('playing', AFX.hooks.go); AFX.el.removeEventListener('error', AFX.hooks.fail);
@@ -2238,11 +2276,16 @@ function afxStop() {
   clearInterval(AFX.loop); clearTimeout(AFX.failT); afxUnhook();
   try { AFX.el.pause(); AFX.el.removeAttribute('src'); AFX.el.load(); } catch {}
   $('#playerWrap').classList.remove('afx');
+  AFX.a = 0;
+  if (AFX.mutedVideo) { AFX.mutedVideo = false; video.muted = false; }   // the film's own sound back on
 }
 video.addEventListener('seeking', () => { if (AFX.on && !AFX.syncing) { AFX.el.pause(); } });
 video.addEventListener('seeked', () => { if (AFX.on && !AFX.syncing) afxResync(); });
 video.addEventListener('volumechange', () => {
-  AFX.el.volume = video.volume; AFX.el.muted = video.muted;
+  AFX.el.volume = video.volume;
+  // a chosen soundtrack: the film itself stays muted, so the player's mute button mutes the chosen track instead
+  if (AFX.mutedVideo) { if (!video.muted) { AFX.el.muted = !AFX.el.muted; video.muted = true; } }
+  else AFX.el.muted = video.muted;
   // changed by the player's own controls: that becomes the new level
   if (!VOL.hold && Math.abs(video.volume - Math.min(1, VOL.level)) > 0.011) { VOL.level = Math.round(video.volume * 20) / 20; volSave(); volApply(); }
 });
@@ -4380,7 +4423,8 @@ async function popOut() {
 }
 // "English" rather than "audio_1" / "eng"
 let LANGN; try { LANGN = new Intl.DisplayNames(['en-GB'], { type: 'language' }); } catch {}
-const langName = l => { if (!l || l === 'und') return ''; try { return LANGN ? LANGN.of(l.replace('_', '-')) : l; } catch { return l; } };
+const LANG_B = { fre: 'fra', ger: 'deu', dut: 'nld', chi: 'zho', cze: 'ces', gre: 'ell', per: 'fas', rum: 'ron', slo: 'slk', alb: 'sqi', arm: 'hye', baq: 'eus', bur: 'mya', geo: 'kat', ice: 'isl', mac: 'mkd', mao: 'mri', may: 'msa', tib: 'bod', wel: 'cym' };
+const langName = l => { if (!l || l === 'und') return ''; l = LANG_B[l] || l; try { return LANGN ? LANGN.of(l.replace('_', '-')) : l; } catch { return l; } };
 const trackName = (name, lang, i) => name && !/^(audio|track|stream)[\s_-]*\d+$/i.test(name) ? name : langName(lang) || `Soundtrack ${i + 1}`;
 const audioCodecName = c => /^mp4a/i.test(c) ? 'AAC' : /^ec-3/i.test(c) ? 'Dolby Digital Plus' : /^ac-3/i.test(c) ? 'Dolby Digital' : /^dts/i.test(c) ? 'DTS' : /^opus/i.test(c) ? 'Opus' : /^flac/i.test(c) ? 'FLAC' : String(c).toUpperCase();
 function trackLists() {
@@ -4400,13 +4444,14 @@ function audioBtnUpdate() {
   const b = $('#audioBtn'); if (!b) return;
   const it = S.playing, n = it ? trackLists().audio.length : 0;
   const appCan = IS_APP && it && !it.live && !hls && it.kind !== 'catchup';
-  b.classList.toggle('has', n > 1 || !!appCan);
+  b.classList.toggle('has', n > 1 || !!appCan || !!(it && macCanPick(it)));
   b.textContent = n > 1 ? `🔊 Audio (${n})` : '🔊 Audio';
 }
 $('#audioBtn').addEventListener('click', e => {
   e.stopPropagation();
   if (trackLists().audio.length > 1) return tracksMenu();
   const it = S.playing; if (!it) return;
+  if (macCanPick(it)) return tracksMenu();
   openModal(`<div class="pad" style="padding:22px"><h2 style="margin:0 0 8px">Soundtrack</h2>
     <p class="muted" style="margin:0 0 14px">This player can't switch soundtracks in this file. The app player can, and it carries on from the same spot.</p>
     <div class="row"><button class="primary" id="audToApp">Open in the app player</button><button id="audCancel">Not now</button></div></div>`);
@@ -4422,6 +4467,19 @@ function tracksMenu() {
     <h3 style="margin:16px 0 6px">Audio</h3><div class="row" style="flex-wrap:wrap" id="trA">${audio.length > 1 ? audio.map(a => `<button data-a="${a.i}" class="${a.on ? 'primary' : ''}">${esc(a.name)}${a.lang && langName(a.lang) && !a.name.includes(langName(a.lang)) ? ` (${esc(langName(a.lang))})` : ''}</button>`).join('') : '<span class="muted">This stream has one audio track.</span>'}</div>
     <h3 style="margin:16px 0 6px">Subtitles</h3><div class="row" style="flex-wrap:wrap" id="trS">${subs.length ? `<button data-s="-1" class="${subOff ? 'primary' : ''}">Off</button>` + subs.map(t => `<button data-s="${t.i}" class="${t.on ? 'primary' : ''}">${esc(t.name)}</button>`).join('') : '<span class="muted">No subtitles in this stream.</span>'}</div>${S.playing && S.playing.dbSubs && S.playing.dbSubs.length ? `
     <h3 style="margin:16px 0 6px">More subtitles <span class="muted" style="font-weight:400;font-size:12px">from your addons</span></h3><div class="row" style="flex-wrap:wrap" id="trO">${(() => { const seen = {}; return S.playing.dbSubs.map((x, i) => { const l = dbLang(x.lang); seen[l] = (seen[l] || 0) + 1; return seen[l] > 3 ? '' : `<button data-o="${i}">${esc(l)}${seen[l] > 1 ? ' ' + seen[l] : ''}</button>`; }).join(''); })()}</div>` : ''}</div>`);
+  if (audio.length <= 1 && macCanPick(S.playing)) {
+    $('#trA').innerHTML = '<span class="muted">Looking for the film\'s soundtracks…</span>';
+    macTracks().then(r => {
+      const box = $('#trA'); if (!box) return;
+      if (!r) return void (box.innerHTML = '<span class="muted">This stream has one audio track.</span>');
+      if (r.needFfmpeg) return void (box.innerHTML = '<span class="muted">Choosing a soundtrack needs ffmpeg on this Mac: Settings → 🔊 Sound fix.</span>');
+      if (r.tracks.length < 2) return void (box.innerHTML = '<span class="muted">This film has one soundtrack.</span>');
+      const cur = macCurrentTrack();
+      box.innerHTML = r.tracks.map(t => `<button data-m="${t.n}" class="${t.n === cur ? 'primary' : ''}">${esc(macTrackLabel(t))}</button>`).join('');
+      if (TV.on) tvTabindex(box);
+    }).catch(e => { const box = $('#trA'); if (box) box.innerHTML = `<span class="muted">Couldn't read the soundtracks (${esc(e.message)}).</span>`; });
+  }
+  $('#trA').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; e.stopImmediatePropagation(); macPickTrack(+b.dataset.m); tracksMenu(); });
   $('#trA').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const i = +b.dataset.a;
     if (hls) hls.audioTrack = i; else if (video.audioTracks) for (let k = 0; k < video.audioTracks.length; k++) video.audioTracks[k].enabled = k === i;
     tracksMenu(); toast('Audio track changed', 1500); };
