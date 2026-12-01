@@ -21,7 +21,6 @@ function isOurs(url) { return url.indexOf(ORIGIN + '/') === 0 || url === ORIGIN 
 
 ObjC.registerSubclass({
   name: 'PGAppDelegate',
-  protocols: ['NSApplicationDelegate'],
   methods: {
     'applicationShouldTerminateAfterLastWindowClosed:': { types: ['bool', ['id']], implementation: function () { return true; } }
   }
@@ -29,7 +28,6 @@ ObjC.registerSubclass({
 
 ObjC.registerSubclass({
   name: 'PGBridge',
-  protocols: ['WKScriptMessageHandler'],
   methods: {
     'userContentController:didReceiveScriptMessage:': {
       types: ['void', ['id', 'id']],
