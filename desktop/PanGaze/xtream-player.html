@@ -123,6 +123,30 @@ body.mini #mcastBar{bottom:auto;top:70px}
 #playerWrap.idle #video{background:radial-gradient(70% 90% at 50% 45%,#1b2333 0%,#0b0e13 70%,#000 100%)}
 #playerWrap.idle #playerMsg{flex-direction:column;gap:14px;font-size:15px;letter-spacing:.01em}
 #playerWrap.idle #playerMsg::before{content:'';width:76px;height:76px;border-radius:20px;opacity:.9;box-shadow:0 8px 30px rgba(80,90,255,.25);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12C6.4 8 9 6.2 12 6.2S17.6 8 20 12c-2.4 4-5 5.8-8 5.8S6.4 16 4 12z' fill='none' stroke='%23fff' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='12' r='3.4' fill='%23fff'/%3E%3Cpath d='M11.2 10.5v3l2.4-1.5z' fill='%236d28d9'/%3E%3C/svg%3E") center/76% no-repeat,linear-gradient(135deg,var(--accent),#a855f7)}
+/* loading screen (design A "Glow ring"): channel logo in a spinning ring, what's on, three steps */
+#pgLoad{position:absolute;inset:0;container-type:inline-size;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.6cqw,28px);background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 55%),#0b0f17;color:#e8ecf4;pointer-events:none;transition:opacity .25s;overflow:hidden}
+#pgLoad.hidden{display:flex!important;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+#pgLoad .lRing{position:relative;width:clamp(84px,17cqw,220px);aspect-ratio:1;flex-shrink:0}
+#pgLoad .lRing svg{position:absolute;inset:0;width:100%;height:100%}
+#pgLoad .lArc{transform-origin:50% 50%;animation:sp 1.4s linear infinite;stroke:var(--accent)}
+#pgLoad .lLogo{position:absolute;inset:22.7%;border-radius:23%;background:#151c2b;border:1px solid #26304a;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700;font-size:clamp(11px,1.7cqw,22px);text-align:center;line-height:1.15;padding:6%;box-sizing:border-box;color:#fff}
+#pgLoad .lLogo img{width:100%;height:100%;object-fit:contain}
+#pgLoad .lLogo.poster{padding:0;inset:16%}#pgLoad .lLogo.poster img{object-fit:cover}
+#pgLoad .lText{display:flex;flex-direction:column;align-items:center;gap:clamp(3px,.7cqw,8px);max-width:88%;text-align:center}
+#pgLoad .lKind{font-size:clamp(11px,1.2cqw,15px);color:#9aa4b8;font-weight:500}#pgLoad .lKind b{color:var(--accent)}
+#pgLoad .lName{font-size:clamp(17px,2.7cqw,34px);font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pgLoad .lProg{font-size:clamp(12px,1.35cqw,17px);color:#c3cada;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pgLoad .lBar{width:clamp(160px,25cqw,320px);height:4px;border-radius:2px;background:#1c2436;margin-top:4px}#pgLoad .lBar i{display:block;height:100%;border-radius:2px;background:#8b98b4}
+#pgLoad .lSteps{display:flex;gap:clamp(12px,2.2cqw,28px);font-size:clamp(11px,1.1cqw,14px);color:#9aa4b8}
+#pgLoad .lSteps span{display:flex;align-items:center;gap:7px}
+#pgLoad .lSteps i{width:8px;height:8px;border-radius:50%;border:1.5px solid #5b6478;box-sizing:border-box}
+#pgLoad .lSteps .now{color:#e8ecf4;animation:lBlink 1.2s ease-in-out infinite}#pgLoad .lSteps .now i{border:0;background:var(--accent)}
+#pgLoad .lSteps .done i{border:0;width:12px;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%234ade80' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+@keyframes lBlink{0%,100%{opacity:.45}50%{opacity:1}}
+#pgLoad .lCancel{position:absolute;right:clamp(12px,2.5cqw,32px);bottom:clamp(10px,2.4cqw,30px);font-size:clamp(11px,1.1cqw,14px);color:#8b95aa}
+@container (max-width:460px){#pgLoad .lSteps,#pgLoad .lCancel,#pgLoad .lBar,#pgLoad .lKind{display:none}}
+#pgLoad:not(.hidden)~#osd,#pgLoad:not(.hidden)~#theaterTitle{opacity:0!important;visibility:hidden}  /* the loading screen already says what's coming */
+@media (prefers-reduced-motion:reduce){#pgLoad .lArc,#pgLoad .lSteps .now{animation:none}}
 #playerErr{position:absolute;left:12px;right:12px;bottom:56px;background:rgba(127,29,29,.92);color:#fff;border-radius:8px;padding:10px 12px;font-size:13px}
 #playerErr button{margin-top:8px;margin-right:6px;font-size:12px;padding:4px 10px}
 #theaterClose{position:absolute;top:12px;right:12px;z-index:3;display:none;background:rgba(0,0,0,.6);border-color:#444}
@@ -750,6 +774,7 @@ body.tv .hlpB{font-size:17px}
         <div id="playerWrap" class="idle">
           <video id="video" playsinline></video>
           <div id="playerMsg">Pick a channel to start watching</div>
+          <div id="pgLoad" class="hidden" aria-live="polite"></div>
           <button id="skipIntro" class="hidden">Skip intro ⏭</button>
           <div id="playerErr" class="hidden"></div>
           <div id="theaterTitle"></div>
@@ -1732,7 +1757,7 @@ function stopEngine() {
 }
 function stopPlayback() {
   try { saveResume(S.playing); } catch {}
-  stopEngine(); S.playing = null; closeCatchup(true); updateCuBtn(); hideNextEp(); toggleStats(false); applyRefresh(0);
+  loadHide(); stopEngine(); S.playing = null; closeCatchup(true); updateCuBtn(); hideNextEp(); toggleStats(false); applyRefresh(0);
   document.body.classList.remove('mini');
   document.body.classList.remove('theater');
   $('#info').classList.add('hidden');
@@ -1740,6 +1765,41 @@ function stopPlayback() {
   $('#playerMsg').textContent = 'Pick a channel to start watching';
   $('#playerWrap').classList.add('idle'); video.controls = false;
 }
+/* the loading screen: shown from startStream until the picture moves (or an error / stop) */
+const LOADSTEPS = ['Connected', 'Loading stream', 'Starting picture'];
+function loadShow(item) {
+  const el = $('#pgLoad'), ch = item.ch, poster = !ch && (item.img || item.poster || item.cover);
+  let kind, name = item.title || (ch && ch.name) || '', prog = '', pct = null;
+  if (ch) {
+    kind = (ch.num ? `<b>${esc(ch.num)}</b>  ·  ` : '') + (item.kind === 'catchup' ? 'Catch-up' : 'Live TV');
+    const p = item.prog || item._now;
+    if (p) { prog = `${p.title}  ·  ${fmtTime(p.start)} – ${fmtTime(p.stop)}`; if (item.kind !== 'catchup') pct = Math.max(0, Math.min(100, (nowS() - p.start) / (p.stop - p.start) * 100)); }
+    else if (!item._nowAsked) {   // what's on: usually already in memory from the channel list, so this is instant
+      item._nowAsked = true;
+      Promise.resolve(getShortEpg(ch.stream_id)).then(l => { const c = Array.isArray(l) && currentProg(l); if (c && S.playing === item && item._loading) { item._now = c; loadShow(item); } }).catch(() => {});
+    }
+  } else kind = { vod: 'Movie', episode: 'Episode', series: 'Series', recording: 'Recording', debrid: 'Debrid', media: 'My Media' }[item.kind] || 'Video';
+  if (item.resumeAt > 30) prog = prog || 'Resuming from ' + fmtDur(item.resumeAt);
+  const logo = ch && ch.stream_icon ? `<img src="${esc(ch.stream_icon)}" alt="" onerror="this.replaceWith(document.createTextNode(this.parentNode.dataset.n))">`
+    : poster ? `<img src="${esc(poster)}" alt="" onerror="this.remove()">` : esc(name.slice(0, 14));
+  const step = item._step || 0;
+  el.innerHTML = `<div class="lRing"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="100" fill="none" stroke="#1c2436" stroke-width="6"/><circle class="lArc" cx="110" cy="110" r="100" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="160 470"/></svg>
+    <div class="lLogo${poster ? ' poster' : ''}" data-n="${esc(name.slice(0, 14))}">${logo}</div></div>
+    <div class="lText"><div class="lKind">${kind}</div><div class="lName">${esc(name)}</div>${prog ? `<div class="lProg">${esc(prog)}</div>` : ''}${pct != null ? `<div class="lBar"><i style="width:${pct.toFixed(1)}%"></i></div>` : ''}</div>
+    <div class="lSteps">${LOADSTEPS.map((t, i) => `<span class="${i < step ? 'done' : i === step ? 'now' : ''}"><i></i>${i < step || i ? t : (item._reconnects ? 'Reconnecting' : 'Connecting')}</span>`).join('')}</div>
+    ${TV.on || IS_APP ? '<div class="lCancel">Press Back to cancel</div>' : ''}`;
+  el.classList.remove('hidden');
+  item._loading = true;
+}
+function loadStep(n) {
+  const it = S.playing; if (!it || !it._loading || (it._step || 0) >= n) return;
+  it._step = n;
+  $$('#pgLoad .lSteps span').forEach((s, i) => { s.className = i < n ? 'done' : i === n ? 'now' : ''; if (i === 0 && i < n) s.lastChild.textContent = LOADSTEPS[0]; });
+}
+function loadHide() { const it = S.playing; if (it) it._loading = false; $('#pgLoad').classList.add('hidden'); }
+video.addEventListener('loadedmetadata', () => loadStep(1));
+video.addEventListener('loadeddata', () => loadStep(2));
+video.addEventListener('canplay', () => loadStep(2));
 function showErr(html) {
   const el = $('#playerErr'); el.innerHTML = html; el.classList.remove('hidden');
 }
@@ -1750,8 +1810,8 @@ function startStream(item) {
   if (nativeWanted(item)) { if (S.playing) stopPlayback(); nativePlay(item); return; }
   S.playing = item;
   stopEngine(); hideErr();
-  $('#playerMsg').classList.remove('hidden');
-  $('#playerMsg').textContent = 'Loading…';
+  $('#playerMsg').classList.add('hidden');
+  item._step = 0; loadShow(item);
   $('#playerWrap').classList.remove('idle'); video.controls = !TV.on;
   const url = item.url;
   const isHls = item.ftype ? item.ftype === 'm3u8' : /\.m3u8($|\?)/i.test(url);
@@ -1774,7 +1834,7 @@ function startStream(item) {
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !item._recovered) { item._recovered = true; hls.recoverMediaError(); return; }
       fallback(item, d.details || d.type);
     });
-    hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+    hls.on(Hls.Events.MANIFEST_PARSED, () => { loadStep(1); video.play().catch(() => {}); });
     hls.loadSource(absSrc);
     hls.attachMedia(video);
   } else if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -1842,7 +1902,7 @@ function fallback(item, why) {
   fallbackErr(item, why);
 }
 function fallbackErr(item, why) {
-  $('#playerMsg').classList.add('hidden');
+  $('#playerMsg').classList.add('hidden'); loadHide();
   const tips = item.kind === 'catchup'
     ? 'Catch-up failed. Try changing <b>Catch-up URL style</b>, <b>time zone</b> or <b>offset</b> in Settings.'
     : item.kind === 'vod' || item.kind === 'episode' || item.kind === 'recording' || item.kind === 'debrid'
@@ -1891,8 +1951,8 @@ video.addEventListener('playing', () => {
   if (pit && !pit._startMs && pit._t0) pit._startMs = performance.now() - pit._t0;
   if (pit && pit._reconnects) setTimeout(() => { if (S.playing === pit && !video.paused) pit._reconnects = 0; }, 60000);
   if (pit) measureFps(pit);
-  $('#playerMsg').classList.add('hidden'); hideErr(); if (TV.on && document.body.classList.contains('theater')) osdShow(); });
-video.addEventListener('waiting', () => { if (video.currentTime < 0.5) { $('#playerMsg').classList.remove('hidden'); $('#playerMsg').textContent = 'Loading…'; } });
+  $('#playerMsg').classList.add('hidden'); loadHide(); hideErr(); if (TV.on && document.body.classList.contains('theater')) osdShow(); });
+video.addEventListener('waiting', () => { if (video.currentTime < 0.5 && S.playing && !S.playing._startMs && $('#pgLoad').classList.contains('hidden')) loadShow(S.playing); });
 video.addEventListener('error', () => {
   if (hls || mts || !S.playing || !video.getAttribute('src')) return;
   fallback(S.playing, video.error ? 'media error ' + video.error.code : 'media error');
