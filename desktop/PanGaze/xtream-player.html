@@ -756,7 +756,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (k)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (l)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1036,6 +1036,47 @@ const video = $('#video');
 { const tb = $('#tabs'), te = () => tb.classList.toggle('atEnd', tb.scrollLeft + tb.clientWidth >= tb.scrollWidth - 4); tb.addEventListener('scroll', te, { passive: true }); addEventListener('resize', te); setTimeout(te, 0); }
 video.addEventListener('loadstart', () => { if (video.currentSrc || video.srcObject) { $('#playerWrap').classList.remove('idle'); video.controls = !TV.on; } });
 const IS_APP = /XtreamPlayerAndroid/.test(navigator.userAgent);   // running inside the Android app
+const IS_MAC_APP = /PanGazeMac\//.test(navigator.userAgent) && !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pg);   // PanGaze's own Mac window
+if (IS_MAC_APP) macAppShim();
+// The Mac window is plain WebKit: no new tabs, download bar or file chooser of its own, so hand those to the app.
+function macAppShim() {
+  const post = o => { try { window.webkit.messageHandlers.pg.postMessage(JSON.stringify(o)); } catch {} };
+  const abs = u => { try { return new URL(u, location.href).href; } catch { return String(u); } };
+  window.open = u => { if (u) post({ cmd: 'open', url: abs(u) }); return null; };
+  window.prompt = (msg, text) => { if (text != null) { post({ cmd: 'copy', text: String(text) }); setTimeout(() => toast('Copied'), 0); } return null; };
+  window.alert = msg => setTimeout(() => toast(String(msg), 4000), 0);
+  const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  async function save(a) {
+    const href = a.href, name = a.getAttribute('download') || href.split('/').pop().split('?')[0] || 'PanGaze download';
+    if (!/^(blob:|data:)/.test(href) && !href.startsWith(location.origin)) return post({ cmd: 'open', url: href });
+    try { post({ cmd: 'save', name, b64: b64(await (await fetch(href)).arrayBuffer()) }); } catch { post({ cmd: 'open', url: href }); }
+  }
+  document.addEventListener('click', e => {
+    const t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    const f = t.closest('input[type=file]');
+    if (f) { e.preventDefault(); if (!f.id) f.id = 'pgf' + Date.now(); post({ cmd: 'pick', id: f.id, accept: f.accept || '' }); return; }
+    const a = t.closest('a[href]'); if (!a || e.defaultPrevented) return;
+    if (a.hasAttribute('download')) { e.preventDefault(); save(a); return; }
+    if (a.target === '_blank' || !a.href.startsWith(location.origin)) { e.preventDefault(); post({ cmd: 'open', url: a.href }); }
+  }, true);
+  window.__pgFile = (id, name, data) => {
+    const i = document.getElementById(id); if (!i) return;
+    const bin = atob(data), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+    const dt = new DataTransfer(); dt.items.add(new File([u], name)); i.files = dt.files;
+    i.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  window.__pgSaved = ok => toast(ok ? 'Saved' : 'Couldn\'t save that file', 2500);
+}
+// yes/no question: the browser's own box, or PanGaze's in the Mac window (which has none)
+function askYes(msg, yes = 'Yes', no = 'Cancel') {
+  if (!IS_MAC_APP) return Promise.resolve(confirm(msg));
+  return new Promise(res => {
+    openModal(`<div class="pad" style="padding:22px;max-width:520px"><div style="font-size:15px;line-height:1.45">${esc(msg)}</div>
+      <div class="row" style="margin-top:16px;gap:10px;justify-content:flex-end"><button id="askNo">${esc(no)}</button><button class="primary" id="askYes">${esc(yes)}</button></div></div>`);
+    $('#askYes').onclick = () => { closeModal(); res(true); };
+    $('#askNo').onclick = () => { closeModal(); res(false); };
+  });
+}
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 // which kind of computer runs PanGaze's server: shown as "Mac", "PC" or "computer" in messages
 const hostOS = () => { try { const v = JSON.parse(localStorage.getItem('xp.hostOS')); if (v) return v; } catch {} return IS_APP || IS_ANDROID ? 'mac' : /Win/.test(navigator.platform || '') ? 'windows' : /Mac/.test(navigator.platform || '') ? 'mac' : 'linux'; };
@@ -6318,7 +6359,7 @@ async function pgCodeBox(box) {
   box.appendChild(d);
   if (j.url) qrInto($('#pgQr'), j.url);
   if ($('#pgReset')) $('#pgReset').onclick = async () => {
-    if (!confirm('Make a new PanGaze code? Your other phones, tablets and TVs will need it before they work again.')) return;
+    if (!(await askYes('Make a new PanGaze code? Your other phones, tablets and TVs will need it before they work again.', 'Make a new code'))) return;
     try { const k = await (await fetch('/pair/reset', { method: 'POST' })).json(); if (!k.ok) throw new Error(k.error); pgKeySet(k.key); toast('New code: ' + k.code, 4000); pairModal(); }
     catch (e) { toast('Couldn\'t change the code: ' + e.message, 4000); }
   };

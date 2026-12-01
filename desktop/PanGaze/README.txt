@@ -5,8 +5,8 @@ Everything you watch, in one place.
 EASIEST: the one-click installer
   https://github.com/theboyjones-oss/xtream-player/releases/download/latest/PanGaze-Mac-Installer.pkg
   Double-click it, then Continue > Install. First time only, if macOS won't open it:
-  System Settings > Privacy & Security > Open Anyway. PanGaze then opens in Firefox,
-  runs in the background, starts at login and updates itself from the Home screen.
+  System Settings > Privacy & Security > Open Anyway. PanGaze then opens in its own
+  window (no browser needed), runs in the background, starts at login and updates itself from the Home screen.
 
 
 1. Unzip this folder somewhere permanent, e.g. ~/Applications/PanGaze
@@ -18,7 +18,8 @@ EASIEST: the one-click installer
 NO TERMINAL WINDOW (recommended): double-click "Install PanGaze (background).command" once.
 PanGaze then runs quietly in the background and starts by itself when you log in, so you just
 open http://localhost:8899. The installer also puts a PanGaze app (with icon) in the Applications folder
-in your home folder: it opens PanGaze in Firefox (or your default browser). Drag it onto the Dock to keep it there.
+in your home folder: it opens PanGaze in its own window (no browser needed; to use Firefox
+instead, create an empty file named open-in-browser in ~/Library/Application Support/PanGaze). Drag it onto the Dock to keep it there.
 After downloading an update, run the installer again: it copies the new version and keeps your data.
 To go back, double-click "Uninstall PanGaze (background).command".
 

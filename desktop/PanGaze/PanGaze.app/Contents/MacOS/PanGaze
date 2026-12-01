@@ -1,6 +1,8 @@
 #!/bin/bash
-# PanGaze launcher: makes sure PanGaze is running, then opens it in Firefox
-# (or your default browser if Firefox isn't installed).
+# PanGaze launcher: makes sure PanGaze is running, then opens it in its own window
+# (Apple's WebKit, no browser needed). To use a browser instead, create the file
+#   ~/Library/Application Support/PanGaze/open-in-browser
+# (PanGaze then opens in Firefox, or your default browser if Firefox isn't installed).
 URL="http://localhost:8899"
 LABEL="org.pangaze.server"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -31,4 +33,11 @@ if ! up; then
   exit 0
 fi
 
-if open -Ra Firefox >/dev/null 2>&1; then open -a Firefox "$URL"; else open "$URL"; fi
+browser() { if open -Ra Firefox >/dev/null 2>&1; then open -a Firefox "$URL"; else open "$URL"; fi; }
+RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
+if [ ! -e "$HOME/Library/Application Support/PanGaze/open-in-browser" ] && [ -f "$RES/window.js" ] \
+   && /usr/bin/osacompile -l JavaScript -o "${TMPDIR:-/tmp}/pangaze-window-check.scpt" "$RES/window.js" >/dev/null 2>&1; then
+  # PanGaze's own window. If it can't be made on this Mac it opens the browser itself.
+  PG_URL="$URL/" PG_ICON="$RES/PanGaze.icns" exec /usr/bin/osascript -l JavaScript "$RES/window.js"
+fi
+browser

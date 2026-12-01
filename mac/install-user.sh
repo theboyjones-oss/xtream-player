@@ -2,7 +2,7 @@
 # PanGaze: set up the background server for the person logged in (no Terminal needed).
 # Run by the installer package after it puts PanGaze.app in Applications, and by PanGaze.app
 # itself if the background server isn't set up yet. Keeps your saved data (xp-*.json).
-#   --open   open PanGaze in Firefox (or the default browser) when it's running
+#   --open   open PanGaze (its own window) when it's running
 SRC="$(cd "$(dirname "$0")" && pwd)/pangaze"
 DEST="$HOME/Library/Application Support/PanGaze"
 LABEL="org.pangaze.server"
@@ -60,6 +60,8 @@ if ! ping_ok; then
   exit 1
 fi
 if [ "$1" = "--open" ] && [ -z "$QUIET" ]; then
-  if open -Ra Firefox >/dev/null 2>&1; then open -a Firefox "$URL"; else open "$URL"; fi
+  APPB="$(cd "$(dirname "$0")/../.." && pwd)"     # the PanGaze.app this came from
+  if [ -x "$APPB/Contents/MacOS/PanGaze" ] && [ -f "$APPB/Contents/Resources/window.js" ]; then open "$APPB"
+  elif open -Ra Firefox >/dev/null 2>&1; then open -a Firefox "$URL"; else open "$URL"; fi
 fi
 exit 0
