@@ -91,20 +91,25 @@ jobs:
           ls -l PanGaze-Mac-Installer.pkg
 
       - name: Test-install it on this Mac
-        timeout-minutes: 8
+        timeout-minutes: 10
         run: |
-          set -e
-          trap 'echo "--- install log"; cat /tmp/pangaze-install.log 2>/dev/null; echo "--- PanGaze log"; tail -40 "$HOME/Library/Logs/PanGaze.log" 2>/dev/null' EXIT
-          echo "console user: $(stat -f%Su /dev/console)"; which -a python3 || true
-          sudo installer -pkg PanGaze-Mac-Installer.pkg -target /
-          test -x /Applications/PanGaze.app/Contents/MacOS/PanGaze
-          test -f /Applications/PanGaze.app/Contents/Resources/pangaze/server.py
-          # no one is logged in on a build machine, so run the per-user set-up the way the package would
-          /bin/bash /Applications/PanGaze.app/Contents/Resources/install-user.sh --quiet
-          test -f "$HOME/Library/LaunchAgents/org.pangaze.server.plist"
-          test -f "$HOME/Library/Application Support/PanGaze/server.py"
-          curl -s -m 5 http://localhost:8899/__xp_ping | grep -q xp-proxy && echo "PanGaze is running"
+          # every step has its own time limit and prints what happened, so a stall can't hide
+          lim() { local t=$1; shift; perl -e 'alarm shift; exec @ARGV' "$t" "$@"; }
+          show() { echo "--- install log"; cat /tmp/pangaze-install.log 2>/dev/null; echo "--- PanGaze log"; tail -40 "$HOME/Library/Logs/PanGaze.log" 2>/dev/null; echo "--- system install log"; sudo tail -60 /var/log/install.log; }
+          fail() { echo "FAILED: $1"; show; exit 1; }
+          echo "console user: $(stat -f%Su /dev/console)"
+          touch /tmp/pangaze-no-user-setup
+          lim 300 sudo installer -pkg PanGaze-Mac-Installer.pkg -target / -verboseR || fail "installer"
+          rm -f /tmp/pangaze-no-user-setup
+          test -x /Applications/PanGaze.app/Contents/MacOS/PanGaze || fail "app not installed"
+          test -f /Applications/PanGaze.app/Contents/Resources/pangaze/server.py || fail "files not installed"
+          lim 120 /bin/bash -x /Applications/PanGaze.app/Contents/Resources/install-user.sh --quiet || fail "per-user set-up"
+          test -f "$HOME/Library/LaunchAgents/org.pangaze.server.plist" || fail "no LaunchAgent"
+          test -f "$HOME/Library/Application Support/PanGaze/server.py" || fail "no app files"
+          curl -s -m 5 http://localhost:8899/__xp_ping | grep -q xp-proxy || fail "server not answering"
+          echo "PanGaze is running"
           curl -s -m 5 http://localhost:8899/update/check; echo
+          show
 
       - name: Publish the installer to the "latest" release
         if: github.ref == 'refs/heads/main'

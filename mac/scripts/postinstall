@@ -1,7 +1,11 @@
 #!/bin/bash
-# Runs after the package puts PanGaze.app in /Applications: set PanGaze up for the person at the screen.
+# After PanGaze.app is copied to /Applications: set up the background server for the person
+# logged in. Runs detached, so the Installer window finishes straight away and never waits on it.
 U="$(/usr/bin/stat -f%Su /dev/console)"
-if [ -z "$U" ] || [ "$U" = "root" ] || [ "$U" = "loginwindow" ]; then exit 0; fi   # nobody logged in: PanGaze.app finishes on first open
+if [ -z "$U" ] || [ "$U" = "root" ] || [ "$U" = "loginwindow" ]; then exit 0; fi
+[ -e /tmp/pangaze-no-user-setup ] && exit 0     # build-machine test: it runs the set-up itself
 UIDN="$(/usr/bin/id -u "$U")"
-/bin/launchctl asuser "$UIDN" /usr/bin/sudo -u "$U" -H /bin/bash "/Applications/PanGaze.app/Contents/Resources/install-user.sh" --open >>/tmp/pangaze-install.log 2>&1 || true
+/bin/launchctl asuser "$UIDN" /usr/bin/sudo -u "$U" -H /usr/bin/nohup /bin/bash \
+  "/Applications/PanGaze.app/Contents/Resources/install-user.sh" --open \
+  </dev/null >>/tmp/pangaze-install.log 2>&1 &
 exit 0
