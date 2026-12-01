@@ -737,7 +737,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (d)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (e)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -3861,7 +3861,7 @@ async function syncUnreachable() {
   if (!IS_APP || Date.now() - syncHelpAt < 10 * 60000) return;   // once every 10 minutes at most
   syncHelpAt = Date.now();
   await vpnCheck(true);
-  toast('⚠️ Can\'t reach your ' + HOST() + ' to sync. ' + vpnSyncHelp(), 15000);
+  // no pop-up: being away from home (or on mobile data) is normal. The steps stay in Settings → Sync.
   const el = $('#sSyncHelp'); if (el) el.textContent = vpnSyncHelp();
 }
 document.addEventListener('visibilitychange', () => {
