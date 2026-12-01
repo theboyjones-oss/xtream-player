@@ -248,6 +248,7 @@ body.theater #theaterClose,body.theater #theaterTitle{display:block}
 /* ---------- catch-up panel (over the video) ---------- */
 #cuBtn{position:absolute;top:12px;left:12px;z-index:5;background:rgba(88,28,135,.85);border-color:#a855f7;color:#fff;font-size:12px;font-weight:700;padding:6px 11px}
 #cuBtn:hover{background:rgba(126,34,206,.95)}
+#cuBtn{transition:opacity .4s}#cuBtn.faded{opacity:0;pointer-events:none}
 body.theater #cuBtn{top:16px;left:auto;right:110px}
 body.tv.theater #cuBtn{right:16px}
 #playerWrap.cuopen #cuBtn{display:none}
@@ -755,7 +756,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (i)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (j)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -3043,12 +3044,22 @@ setInterval(() => {
 
 /* ---------------- catch-up panel ---------------- */
 const cuChan = () => (S.playing && S.playing.ch && S.playing.ch.tv_archive) ? S.playing.ch : null;
-function updateCuBtn() {
-  const ch = cuChan();
-  $('#cuBtn').classList.toggle('hidden', !ch);
-  if (ch) $('#cuBtn').textContent = `⟲ Catch-up · ${ch.tv_archive_duration} days`;
-  if (!ch) closeCatchup(true);
+// the catch-up button fades after 7 s; moving the mouse or tapping over the player shows it again for 7 s
+let cuFadeT = 0;
+function cuBtnWake() {
+  const b = $('#cuBtn'); clearTimeout(cuFadeT);
+  if (b.classList.contains('hidden')) return;
+  b.classList.remove('faded');
+  cuFadeT = setTimeout(() => { if (document.activeElement !== b) b.classList.add('faded'); }, 7000);
 }
+function updateCuBtn() {
+  const ch = cuChan(), b = $('#cuBtn'), was = b.dataset.ch;
+  b.classList.toggle('hidden', !ch);
+  if (ch) { b.textContent = `⟲ Catch-up · ${ch.tv_archive_duration} days`; if (was !== String(ch.stream_id)) { b.dataset.ch = ch.stream_id; cuBtnWake(); } }
+  else { delete b.dataset.ch; closeCatchup(true); }
+}
+$('#playerWrap').addEventListener('pointermove', () => { if ($('#cuBtn').classList.contains('faded')) cuBtnWake(); }, { passive: true });
+$('#playerWrap').addEventListener('pointerdown', () => cuBtnWake(), { passive: true });
 $('#cuBtn').addEventListener('click', e => { e.stopPropagation(); openCatchup(); });
 $('#cuClose').addEventListener('click', () => closeCatchup());
 async function openCatchup() {

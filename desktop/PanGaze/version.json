@@ -1,7 +1,7 @@
 {
- "build": 3,
+ "build": 4,
  "files": {
-  "xtream-player.html": "458a9f8d81698090783be765b13028d877d3480b3fde6dc28327ea36ec3fe099",
+  "xtream-player.html": "0185ca64c1c35c835e92fe4379d47fcbb4be58ad9fd7f23843be077d45d47493",
   "help.html": "5a687ec455f21589dd62afc1d280182f2eac6993f9448701f087c0ea00494bed",
   "remote.html": "585a9a573c3e6588cca74f75e2f2dc71f69cb0e987370b8a60d2a37ce8d9a71e",
   "server.py": "6d033ec0b08818bcffe48a47d4345c1fd695d3599c09f4ea33b8ac7fcfa75f1b",
