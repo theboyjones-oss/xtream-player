@@ -2,8 +2,6 @@ name: Build APK
 
 on:
   push:
-    paths-ignore:
-      - 'desktop/**'
   workflow_dispatch:
 
 permissions:
@@ -52,6 +50,9 @@ jobs:
           name: PanGaze-apk
           path: PanGaze.apk
 
+      - name: Zip the Mac / Windows version
+        run: (cd desktop && zip -qr -X ../PanGaze-Mac.zip PanGaze -x "*/__pycache__/*") && ls -l PanGaze-Mac.zip
+
       - name: Publish to the "latest" release (easy phone download)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -59,5 +60,7 @@ jobs:
           tag_name: latest
           name: PanGaze build ${{ github.run_number }}
           body: "PanGaze build ${{ github.run_number }}. The app checks this number to offer updates." 
-          files: PanGaze.apk
+          files: |
+            PanGaze.apk
+            PanGaze-Mac.zip
           make_latest: true
