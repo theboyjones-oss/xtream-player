@@ -2,6 +2,12 @@ PANGAZE: quick start (macOS)
 ============================
 Everything you watch, in one place.
 
+EASIEST: the one-click installer
+  https://github.com/theboyjones-oss/xtream-player/releases/download/latest/PanGaze-Mac-Installer.pkg
+  Double-click it, then Continue > Install. First time only, if macOS won't open it:
+  System Settings > Privacy & Security > Open Anyway. PanGaze then opens in Firefox,
+  runs in the background, starts at login and updates itself from the Home screen.
+
 
 1. Unzip this folder somewhere permanent, e.g. ~/Applications/PanGaze
 2. Double-click "Start PanGaze.command"
