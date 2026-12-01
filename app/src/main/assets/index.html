@@ -734,7 +734,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (MPV)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (c)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -772,7 +772,7 @@ body.tv .hlpB{font-size:17px}
       </div>
       <div id="stage">
         <div id="playerWrap" class="idle">
-          <video id="video" playsinline></video>
+          <video id="video" playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
           <div id="playerMsg">Pick a channel to start watching</div>
           <div id="pgLoad" class="hidden" aria-live="polite"></div>
           <button id="skipIntro" class="hidden">Skip intro ⏭</button>
@@ -1951,7 +1951,21 @@ video.addEventListener('playing', () => {
   if (pit && !pit._startMs && pit._t0) pit._startMs = performance.now() - pit._t0;
   if (pit && pit._reconnects) setTimeout(() => { if (S.playing === pit && !video.paused) pit._reconnects = 0; }, 60000);
   if (pit) measureFps(pit);
-  $('#playerMsg').classList.add('hidden'); loadHide(); hideErr(); if (TV.on && document.body.classList.contains('theater')) osdShow(); });
+  $('#playerMsg').classList.add('hidden'); hideErr(); if (TV.on && document.body.classList.contains('theater')) osdShow();
+  loadHideOnPicture(pit);
+});
+// keep the loading screen until a picture is actually on screen (sound-only files: hide after a moment)
+function loadHideOnPicture(it) {
+  if (!it || !it._loading) return loadHide();
+  if (video.videoWidth && video.readyState >= 2 && !video.requestVideoFrameCallback) return loadHide();
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => { if (S.playing === it) loadHide(); });
+  else video.addEventListener('timeupdate', function f() { if (video.videoWidth || video.currentTime > 1) { video.removeEventListener('timeupdate', f); if (S.playing === it) loadHide(); } });
+  setTimeout(() => {
+    if (S.playing !== it || !it._loading) return;
+    loadHide();
+    if (!video.videoWidth && !it.audioOnly) showErr('Playing the sound, but this video\'s picture format isn\'t supported here.' + (IS_APP ? ' Try Settings → <b>Video player</b> → App player.' : ' Try <b>VLC</b> or <b>IINA</b> from the buttons below the player.'));
+  }, 6000);
+}
 video.addEventListener('waiting', () => { if (video.currentTime < 0.5 && S.playing && !S.playing._startMs && $('#pgLoad').classList.contains('hidden')) loadShow(S.playing); });
 video.addEventListener('error', () => {
   if (hls || mts || !S.playing || !video.getAttribute('src')) return;
@@ -4317,7 +4331,7 @@ function mvRender() {
   $$('#mvBar [data-l]').forEach(b => b.classList.toggle('primary', +b.dataset.l === L));
   for (let i = 0; i < 4; i++) {
     let tile = box.children[i];
-    if (!tile) { tile = document.createElement('div'); tile.className = 'mv-tile'; tile.tabIndex = 0; tile.dataset.i = i; tile.innerHTML = '<video playsinline muted></video><div class="mvLbl"></div><div class="mvEmpty">＋ Add a channel</div><button class="mvX" title="Remove">✕</button>'; box.appendChild(tile); }
+    if (!tile) { tile = document.createElement('div'); tile.className = 'mv-tile'; tile.tabIndex = 0; tile.dataset.i = i; tile.innerHTML = '<video playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><div class="mvLbl"></div><div class="mvEmpty">＋ Add a channel</div><button class="mvX" title="Remove">✕</button>'; box.appendChild(tile); }
     tile.classList.toggle('hidden', i >= L);
     const slot = S.mv.slots[i];
     tile.classList.toggle('filled', !!slot); tile.classList.toggle('active', !!slot && S.mv.active === i);
