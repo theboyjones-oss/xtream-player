@@ -160,6 +160,7 @@ try {
   app.run;
 } catch (e) {
   // couldn't make the window on this Mac: fall back to the browser so PanGaze still opens
+  console.log('PanGaze window failed, opening the browser instead: ' + e + (e && e.stack ? '\n' + e.stack : ''));
   $.NSLog($('PanGaze window failed, opening the browser instead: ' + e));
   openOutside(START);
   $.exit(3);

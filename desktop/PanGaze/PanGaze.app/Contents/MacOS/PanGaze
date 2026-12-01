@@ -35,9 +35,13 @@ fi
 
 browser() { if open -Ra Firefox >/dev/null 2>&1; then open -a Firefox "$URL"; else open "$URL"; fi; }
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
-if [ ! -e "$HOME/Library/Application Support/PanGaze/open-in-browser" ] && [ -f "$RES/window.js" ] \
-   && /usr/bin/osacompile -l JavaScript -o "${TMPDIR:-/tmp}/pangaze-window-check.scpt" "$RES/window.js" >/dev/null 2>&1; then
-  # PanGaze's own window. If it can't be made on this Mac it opens the browser itself.
-  PG_URL="$URL/" PG_ICON="$RES/PanGaze.icns" exec /usr/bin/osascript -l JavaScript "$RES/window.js"
+WLOG="$HOME/Library/Logs/PanGaze-window.log"
+mkdir -p "$HOME/Library/Logs"; echo "$(date '+%F %T') opened $0" >>"$WLOG"
+if [ -e "$HOME/Library/Application Support/PanGaze/open-in-browser" ]; then echo "  open-in-browser file found: using the browser" >>"$WLOG"
+elif [ ! -f "$RES/window.js" ]; then echo "  no window.js in this app (old copy?): using the browser" >>"$WLOG"
+elif ! /usr/bin/osacompile -l JavaScript -o "${TMPDIR:-/tmp}/pangaze-window-check.scpt" "$RES/window.js" >>"$WLOG" 2>&1; then echo "  window.js didn't compile: using the browser" >>"$WLOG"
+else
+  # PanGaze's own window. If it can't be made on this Mac it opens the browser itself (and says why in the log).
+  PG_URL="$URL/" PG_ICON="$RES/PanGaze.icns" exec /usr/bin/osascript -l JavaScript "$RES/window.js" >>"$WLOG" 2>&1
 fi
 browser

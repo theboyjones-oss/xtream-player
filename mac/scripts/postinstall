@@ -1,6 +1,15 @@
 #!/bin/bash
 # After PanGaze.app is copied to /Applications: set up the background server for the person
 # logged in. Runs detached, so the Installer window finishes straight away and never waits on it.
+# An older PanGaze folder in Applications (from the zip) has its own PanGaze.app that opens Firefox:
+# give it the new launcher and window too, so whichever icon is in the Dock opens the PanGaze window.
+NEW=/Applications/PanGaze.app/Contents
+for OLD in /Applications/PanGaze/PanGaze.app /Users/*/Applications/PanGaze.app /Users/*/Desktop/PanGaze/PanGaze.app /Users/*/Downloads/PanGaze/PanGaze.app; do
+  [ -d "$OLD/Contents/MacOS" ] || continue
+  /bin/cp -f "$NEW/MacOS/PanGaze" "$OLD/Contents/MacOS/PanGaze" 2>/dev/null
+  /bin/cp -f "$NEW/Resources/window.js" "$OLD/Contents/Resources/window.js" 2>/dev/null
+  /bin/chmod 755 "$OLD/Contents/MacOS/PanGaze" 2>/dev/null
+done
 U="$(/usr/bin/stat -f%Su /dev/console)"
 if [ -z "$U" ] || [ "$U" = "root" ] || [ "$U" = "loginwindow" ]; then exit 0; fi
 [ -e /tmp/pangaze-no-user-setup ] && exit 0     # build-machine test: it runs the set-up itself
