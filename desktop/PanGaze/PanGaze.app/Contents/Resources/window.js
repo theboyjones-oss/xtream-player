@@ -41,12 +41,6 @@ ObjC.registerSubclass({
 function handle(m, wv) {
   if (m.cmd === 'open' && m.url) {
     if (isOurs(m.url)) makeWindow(m.url, false); else openOutside(m.url);
-  } else if (m.cmd === 'webapp' && m.url) {
-    // Spotify / YouTube web versions in their own PanGaze window (one each; reused if already open)
-    const key = 'web-' + (m.name || 'site');
-    const open = wins.find(w => w.key === key && w.win.isVisible);
-    if (open) open.win.makeKeyAndOrderFront(null);
-    else makeWindow(m.url, false, key);
   } else if (m.cmd === 'copy') {
     const pb = $.NSPasteboard.generalPasteboard;
     pb.clearContents;

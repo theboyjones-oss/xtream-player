@@ -96,17 +96,6 @@
                 android:value="Records TV programmes the user scheduled" />
         </service>
 
-        <activity
-            android:name=".WebAppActivity"
-            android:exported="false"
-            android:theme="@style/AppTheme"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density" />
-
-        <service
-            android:name=".WebAppService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
-
         <service
             android:name=".AudioService"
             android:exported="true"
