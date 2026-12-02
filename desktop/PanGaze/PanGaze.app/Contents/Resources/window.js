@@ -22,7 +22,9 @@ function isOurs(url) { return url.indexOf(ORIGIN + '/') === 0 || url === ORIGIN 
 ObjC.registerSubclass({
   name: 'PGAppDelegate',
   methods: {
-    'applicationShouldTerminateAfterLastWindowClosed:': { types: ['bool', ['id']], implementation: function () { return true; } }
+    'applicationShouldTerminateAfterLastWindowClosed:': { types: ['bool', ['id']], implementation: function () { return true; } },
+    // clicking the Dock icon: always bring PanGaze's window back into view
+    'applicationShouldHandleReopen:hasVisibleWindows:': { types: ['bool', ['id', 'bool']], implementation: function () { showMain(); return true; } }
   }
 });
 
@@ -146,6 +148,8 @@ function makeWindow(url, main, key) {
   win.setBackgroundColor($.NSColor.colorWithCalibratedRedGreenBlueAlpha(0.05, 0.06, 0.09, 1));
   const fname = main ? 'PanGazeMain' : key ? 'PanGaze-' + key : 'PanGazeHelp';
   if (!win.setFrameAutosaveName($(fname)) || !win.setFrameUsingName($(fname))) win.center;
+  win.setRestorable(false);          // macOS mustn't put it back somewhere odd (another Space, full screen) from last time
+  fitOnScreen(win, W, H);
   if (!main && !key && wins.length) {
     const f = wins[wins.length - 1].win.frame; win.setFrameTopLeftPoint($.NSMakePoint(f.origin.x + 30, f.origin.y + f.size.height - 30));
   }
@@ -154,6 +158,33 @@ function makeWindow(url, main, key) {
   win.makeFirstResponder(wv);
   wins.push({ win: win, wv: wv, key: key || '' });
   return win;
+}
+
+/** A remembered position that's now off every screen (another display, a different resolution) or tiny: start afresh. */
+function fitOnScreen(win, W, H) {
+  try {
+    const f = win.frame;
+    const sc = win.screen;
+    if (sc.isNil() || f.size.width < 480 || f.size.height < 320) {
+      win.setFrameDisplay($.NSMakeRect(0, 0, W, H), true);
+      win.center;
+      return;
+    }
+    const v = sc.visibleFrame;
+    if (f.origin.x + 80 > v.origin.x + v.size.width || f.origin.x + f.size.width < v.origin.x + 80 ||
+        f.origin.y + 80 > v.origin.y + v.size.height || f.origin.y + f.size.height < v.origin.y + 80) win.center;
+  } catch (e) { win.center; }
+}
+
+/** Bring the main PanGaze window into view (Dock icon, or the app starting). */
+function showMain() {
+  try {
+    const w = wins[0]; if (!w) return;
+    if (w.win.isMiniaturized) w.win.deminiaturize(null);
+    w.win.makeKeyAndOrderFront(null);
+    w.win.orderFrontRegardless;
+    app.activateIgnoringOtherApps(true);
+  } catch (e) {}
 }
 
 function item(menu, title, action, key, mods) {
