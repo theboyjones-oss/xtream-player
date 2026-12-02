@@ -95,8 +95,11 @@ public class AudioService extends MediaSessionService {
     }
 
     /** Earphone / notification next & previous: the page decides (next station, or skip in a podcast). */
-    private static final class Skipper extends ForwardingPlayer {
+    private final class Skipper extends ForwardingPlayer {
         Skipper(Player p) { super(p); }
+        // play after a pause (earphones, lock screen, notification): live radio rejoins "now"
+        @Override public void play() { resume(); }
+        @Override public void setPlayWhenReady(boolean b) { if (b) resume(); else super.setPlayWhenReady(false); }
         @Override public Player.Commands getAvailableCommands() {
             return super.getAvailableCommands().buildUpon()
                     .add(COMMAND_SEEK_TO_NEXT).add(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
@@ -112,7 +115,7 @@ public class AudioService extends MediaSessionService {
         @Override public void seekToNextMediaItem() { skip(1); }
         @Override public void seekToPrevious() { skip(-1); }
         @Override public void seekToPreviousMediaItem() { skip(-1); }
-        private static void skip(int d) { MainActivity.js("window.xpAudioSkip && xpAudioSkip(" + d + ")"); }
+        private void skip(int d) { MainActivity.js("window.xpAudioSkip && xpAudioSkip(" + d + ")"); }
     }
 
     private void run(JSONObject in) {
@@ -133,11 +136,8 @@ public class AudioService extends MediaSessionService {
                     if (meta.optBoolean("hls") || u.contains(".m3u8")) mi.setMimeType("application/x-mpegURL");
                     exo.setMediaItem(mi.build(), (long) (in.optDouble("pos", 0) * 1000));
                     exo.prepare();
-                } else if (exo.getPlaybackState() == Player.STATE_IDLE || exo.getPlaybackState() == Player.STATE_ENDED) {
-                    if (!meta.optBoolean("pod")) exo.seekToDefaultPosition();   // live radio: rejoin "now"
-                    exo.prepare();
-                }
-                exo.play();
+                    exo.play();
+                } else resume();
                 break;
             }
             case "pause": exo.pause(); break;
@@ -147,6 +147,21 @@ public class AudioService extends MediaSessionService {
             case "state": break;
         }
         report();
+    }
+
+    /** Play again after a pause. A podcast carries on where it was; live radio starts again from "now"
+     *  (reconnecting, so you hear what's on the station rather than what was playing when you paused). */
+    private void resume() {
+        if (exo == null) return;
+        if (exo.isPlaying()) return;
+        if (!meta.optBoolean("pod") && !url.isEmpty()) {
+            exo.stop();
+            exo.seekToDefaultPosition();
+            exo.prepare();
+        } else if (exo.getPlaybackState() == Player.STATE_IDLE || exo.getPlaybackState() == Player.STATE_ENDED) {
+            exo.prepare();
+        }
+        exo.play();
     }
 
     /** A radio stream that was playing dropped (Wi-Fi blip, the station's server): join it again. */
