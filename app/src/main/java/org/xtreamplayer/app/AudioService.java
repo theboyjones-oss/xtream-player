@@ -88,6 +88,9 @@ public class AudioService extends MediaSessionService {
         session = new MediaSession.Builder(this, new Skipper(exo))
                 .setSessionActivity(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .build();
+        // Hand the session to the service now. Without this (no media controller ever connects) the service
+        // never goes into the foreground, and Android stops it a minute or two after the app is in the background.
+        addSession(session);
         MAIN.post(tick);
     }
 

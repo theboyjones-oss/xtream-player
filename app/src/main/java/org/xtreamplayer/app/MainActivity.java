@@ -342,6 +342,7 @@ public class MainActivity extends Activity {
                     out.put("tv", isTv()).put("sdk", Build.VERSION.SDK_INT).put("player", true).put("mpv", true).put("audio", true).put("versionCode", versionCode());
                     break;
                 case "audio":             // radio & podcasts: played by AudioService (background, Bluetooth buttons)
+                    if ("play".equals(in.optString("cmd"))) runOnUiThread(this::askNotificationPermission);   // the "playing" notification keeps it going
                     AudioService.command(getApplicationContext(), in);
                     break;
                 case "update":            // download the newest APK and open the installer
