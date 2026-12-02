@@ -351,7 +351,8 @@ body.tv .htile:focus{outline:none;transform:scale(1.05);box-shadow:0 0 0 3px #f8
 .card.ncard .cu{position:static}
 @media(max-width:600px){.hTiles{gap:10px;max-width:none;margin:2px 0 10px}
   .htile{flex:0 0 calc((100% - (var(--cols) - 1) * 10px) / var(--cols) - .5px);min-width:0;width:auto;height:auto;aspect-ratio:1;flex-direction:column;gap:5px;padding:6px 2px;border-radius:16px}.htile svg{width:26px;height:26px}
-  .htile .hl{position:static;opacity:1;transform:none;background:none;border:0;box-shadow:none;padding:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}.htile .hl small{display:none}.htile b{font-size:10.5px;font-weight:600;letter-spacing:-.1px}}
+  .htile .hl{position:static;opacity:1;transform:none;background:none;border:0;box-shadow:none;padding:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}.htile .hl small{display:none}.htile b{font-size:10.5px;font-weight:600;letter-spacing:-.1px}
+  .htile:hover .hl,.htile:focus .hl,.htile:focus-visible .hl{transform:none}}   /* the name stays put under the icon when picked */
 @media(max-width:600px){.hNow{align-items:flex-start}.hMeta{justify-content:flex-start}.card.contcard{width:250px}.card.ncard{width:210px}}
 .srHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .srHead h2{margin:0;font-size:20px}
@@ -756,7 +757,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (g)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (h)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
