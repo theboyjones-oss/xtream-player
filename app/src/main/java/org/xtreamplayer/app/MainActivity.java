@@ -356,7 +356,37 @@ public class MainActivity extends Activity {
                     String vc = in.optString("cmd");
                     if ("delete".equals(vc)) Vault.delete(this, in.optString("site"));
                     if ("on".equals(vc)) Vault.setEnabled(this, in.optBoolean("on", true));
+                    if ("export".equals(vc)) {    // for a settings file the person is saving (the page encrypts it with their password)
+                        org.json.JSONArray all = new org.json.JSONArray();
+                        org.json.JSONArray l = Vault.list(this);
+                        for (int i = 0; i < l.length(); i++) {
+                            String site = l.optJSONObject(i).optString("site");
+                            JSONObject c = Vault.get(this, site);
+                            if (c != null) all.put(c.put("site", site));
+                        }
+                        out.put("export", all);
+                    }
+                    if ("import".equals(vc)) {
+                        org.json.JSONArray l = in.optJSONArray("items");
+                        int n = 0;
+                        for (int i = 0; l != null && i < l.length(); i++) {
+                            JSONObject c = l.optJSONObject(i);
+                            if (c != null && Vault.save(this, c.optString("site"), c.optString("user"), c.optString("pass"), c.optString("url"))) n++;
+                        }
+                        out.put("imported", n);
+                    }
                     out.put("on", Vault.enabled(this)).put("items", Vault.list(this));
+                    break;
+                }
+                case "savefile": {        // "Save as": the person picks where (Downloads, Drive, a USB stick …)
+                    pendingSave = android.util.Base64.decode(in.optString("b64"), android.util.Base64.DEFAULT);
+                    pendingSaveName = in.optString("name", "PanGaze-settings.pangaze").replaceAll("[\\\\/:*?\"<>|]", "_");
+                    runOnUiThread(() -> {
+                        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, pendingSaveName);
+                        try { startActivityForResult(i, 10); }
+                        catch (Exception e) { saveToAppFolder(); }      // no "Save as" screen (some TVs): keep it in PanGaze's folder
+                    });
                     break;
                 }
                 case "update":            // download the newest APK and open the installer
@@ -647,6 +677,19 @@ public class MainActivity extends Activity {
     /* ---------------- file picker (restore backup) ---------------- */
 
     private ValueCallback<Uri[]> fileCallback;
+    private byte[] pendingSave;
+    private String pendingSaveName;
+
+    private void saveToAppFolder() {
+        try {
+            java.io.File dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);
+            if (dir == null) dir = getFilesDir();
+            java.io.File f = new java.io.File(dir, pendingSaveName);
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(pendingSave); }
+            js("window.toast && toast(" + JSONObject.quote("Saved to " + f.getAbsolutePath()) + ", 6000)");
+        } catch (Exception e) { js("window.__pgSaved && __pgSaved(false)"); }
+        pendingSave = null;
+    }
 
     @Override
     @SuppressWarnings("deprecation")
@@ -655,6 +698,16 @@ public class MainActivity extends Activity {
         if (req == NativeExtras.VOICE_REQ && res == RESULT_OK && data != null) {
             java.util.ArrayList<String> r = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
             if (r != null && !r.isEmpty()) js("window.xpVoice && xpVoice(" + JSONObject.quote(r.get(0)) + ")");
+            return;
+        }
+        if (req == 10) {
+            boolean ok = false;
+            if (res == RESULT_OK && data != null && data.getData() != null && pendingSave != null) {
+                try (java.io.OutputStream o = getContentResolver().openOutputStream(data.getData(), "wt")) { o.write(pendingSave); ok = true; }
+                catch (Exception ignored) { }
+                js("window.__pgSaved && __pgSaved(" + ok + ")");
+            }
+            pendingSave = null;
             return;
         }
         if (req == 9 && fileCallback != null) {

@@ -757,7 +757,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (i)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (j)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -3041,8 +3041,9 @@ function openSettings() {
     <div class="muted" style="font-size:12px;margin-top:6px" id="sSyncState">${syncBase() == null ? (syncCfg().on ? (IS_APP ? 'Enter your ' + HOST() + '\'s address shown in its ' + HOSTWIN() + ' ("On your Wi-Fi").' : 'Not available: open the player through server.py.') : 'Sync is off.') : S.syncErr ? '⚠️ Last sync failed: ' + esc(S.syncErr) : S.syncOk ? '✅ Last synced ' + fmtTime(S.syncOk / 1000) : 'Not synced yet.'}</div>
     <div class="muted" style="font-size:12px;margin-top:4px" id="sSyncHelp">${(IS_APP ? /reach/.test(S.syncErr || '') : VPN.on) ? esc(vpnSyncHelp()) : ''}</div>
     <div class="row" style="margin-top:8px"><button id="sSyncNow">⟳ Sync now</button></div>
-    <h3 style="margin:22px 0 6px">Backup</h3>
-    <div class="row" style="flex-wrap:wrap"><button id="sExport">⬇ Export backup</button><button id="sImport">⬆ Restore backup</button></div>
+    <h3 style="margin:22px 0 6px">Settings file</h3>
+    <div class="muted" style="font-size:12px;margin-bottom:8px">Save your TV logins, Debrid, settings and more to a password-locked file, and import whichever parts you want on another device.</div>
+    <div class="row" style="flex-wrap:wrap"><button id="sExport">💾 Save settings to a file</button><button id="sImport">📂 Import settings from a file</button></div>
     <h3 style="margin:22px 0 0">Catch-up</h3>
     <div class="muted" style="font-size:12px">If catch-up plays the wrong programme or fails, adjust these. Most providers work with the defaults.</div>
     <div class="setgrid">
@@ -3988,39 +3989,126 @@ async function pgaSettings(box) {
   if (!IS_APP && S.proxyAvailable) fetch('/account/where', { cache: 'no-store' }).then(r => r.json()).then(j => { const el = $('#pgWhere'); learnHostOS(j.os); if (el) el.innerHTML = pgaWhereHtml(j); }).catch(() => {});
 }
 
-/* ----- backup & restore ----- */
-function exportBackup() {
-  const data = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('xp.')) data[k] = localStorage.getItem(k); }
-  const json = JSON.stringify({ app: 'xtream-player', version: 1, created: new Date().toISOString(), data }, null, 1);
-  if (IS_APP) {
-    openModal(`<div class="pad" style="padding:22px"><h2 style="margin:0 0 6px">Backup</h2>
-      <div class="muted" style="font-size:13px">Copy this text and keep it somewhere safe (it includes your logins).</div>
-      <textarea id="bkTxt" style="height:240px;margin-top:10px;font-family:monospace;font-size:11px">${esc(json)}</textarea>
-      <div class="row" style="margin-top:10px"><button class="primary" id="bkCopy">Copy</button></div></div>`);
-    $('#bkCopy').onclick = () => copyText(json);
-    return;
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  a.download = `xtream-player-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a); a.click(); a.remove();
-  toast('Backup downloaded. It includes your logins, so keep it private.', 4500);
+/* ----- settings file: save to disk, import on another device ----- */
+// The file is locked with a password you choose (AES-256, key from your password via PBKDF2), because it can hold
+// your TV logins, Debrid keys and saved sign-ins. Pick what goes in when saving, and what to take when importing.
+const SF_CATS = () => PGA_CATS.concat(IS_APP ? [['signins', '🔐 Saved sign-ins', 'Spotify / YouTube user names and passwords saved on this device']] : []);
+const sfB64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const sfBin = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+async function sfKey(pass, salt) {
+  if (!(window.crypto && crypto.subtle)) throw new Error('this page can\'t lock files here: open PanGaze on the computer itself (localhost) or in the app');
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
-function importBackup() {
-  openModal(`<div class="pad" style="padding:22px"><h2 style="margin:0 0 6px">Restore a backup</h2>
-    <div class="muted" style="font-size:13px">Choose a backup file, or paste the backup text. This replaces this device's settings.</div>
-    <input type="file" id="bkFile" accept=".json,application/json" style="margin-top:12px">
-    <textarea id="bkTxt" placeholder="…or paste backup text here" style="height:160px;margin-top:10px;font-family:monospace;font-size:11px"></textarea>
-    <div class="row" style="margin-top:10px"><button class="primary" id="bkGo">Restore</button></div></div>`);
-  $('#bkFile').onchange = async e => { const f = e.target.files[0]; if (f) $('#bkTxt').value = await f.text(); };
-  $('#bkGo').onclick = () => {
+async function sfLock(obj, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sfKey(pass, salt), new TextEncoder().encode(JSON.stringify(obj)));
+  return { app: 'pangaze-settings', v: 2, created: new Date().toISOString(), from: pgaDevice(), cats: obj.cats, kdf: 'PBKDF2-SHA256-250000', salt: sfB64(salt), iv: sfB64(iv), data: sfB64(ct) };
+}
+async function sfUnlock(f, pass) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sfBin(f.iv) }, await sfKey(pass, sfBin(f.salt)), sfBin(f.data));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function sfSaveBytes(name, text) {
+  if (IS_APP) return nat('savefile', { name, b64: btoa(unescape(encodeURIComponent(text))) }).then(() => {}, () => toast('Couldn\'t save the file', 4000));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  if (!IS_MAC_APP) toast('Saved to your Downloads folder', 3500);
+}
+if (!window.__pgSaved) window.__pgSaved = ok => toast(ok ? '✅ Settings file saved' : 'Couldn\'t save that file', 3000);
+const sfCatList = (cats, have) => `<div style="margin:12px 0;display:grid;gap:8px">${cats.map(([id, label, desc]) => `<label style="display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;${have[id] ? '' : 'opacity:.4'}">
+  <input type="checkbox" data-sf="${id}" ${have[id] ? 'checked' : 'disabled'} style="width:20px;height:20px;margin-top:2px;flex:none">
+  <span><b>${label}</b><br><span class="muted" style="font-size:12px">${desc}${have[id] ? ` · ${have[id]} item${have[id] === 1 ? '' : 's'}` : ' (nothing here)'}</span></span></label>`).join('')}</div>`;
+
+async function exportBackup() {
+  const have = {}, data = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), c = pgaCat(k); if (c) { data[k] = localStorage.getItem(k); have[c] = (have[c] || 0) + 1; } }
+  let signins = [];
+  if (IS_APP) try { signins = (await nat('vault', { cmd: 'export' })).export || []; if (signins.length) have.signins = signins.length; } catch {}
+  openModal(`<div class="pad" style="padding:22px;max-width:560px"><h2 style="margin:0 0 4px">💾 Save settings to a file</h2>
+    <div class="muted" style="font-size:13px;line-height:1.45">Choose what to put in the file. You can import it on any PanGaze: another phone, TV, Mac or computer. It stays wherever you save it; nothing goes online.</div>
+    ${sfCatList(SF_CATS(), have)}
+    <label style="display:block;margin-top:4px">Password for the file</label>
+    <input id="sfPass" type="password" autocomplete="new-password" placeholder="At least 6 characters">
+    <input id="sfPass2" type="password" autocomplete="new-password" placeholder="Type it again" style="margin-top:8px">
+    <div class="muted" style="font-size:12px;margin-top:6px">The file is locked with this password because it holds your logins. You'll need it to import the file; it can't be recovered.</div>
+    <div id="sfErr" style="color:#f87171;font-size:13px;min-height:18px;margin-top:6px"></div>
+    <div class="row" style="gap:10px"><button class="primary" id="sfGo">💾 Save file</button><button class="ghost" id="sfNo">Cancel</button></div></div>`);
+  $('#sfNo').onclick = closeModal;
+  $('#sfGo').onclick = async () => {
+    const cats = $$('[data-sf]').filter(x => x.checked).map(x => x.dataset.sf), pass = $('#sfPass').value;
+    if (!cats.length) return void ($('#sfErr').textContent = 'Tick at least one thing to save.');
+    if (pass.length < 6) return void ($('#sfErr').textContent = 'Choose a password of at least 6 characters.');
+    if (pass !== $('#sfPass2').value) return void ($('#sfErr').textContent = 'The two passwords are different.');
+    $('#sfGo').disabled = true; $('#sfErr').textContent = 'Locking the file…';
     try {
-      const d = JSON.parse($('#bkTxt').value);
-      if (d.app !== 'xtream-player' || !d.data) throw new Error('Not a PanGaze backup');
-      for (const [k, v] of Object.entries(d.data)) if (k.startsWith('xp.')) localStorage.setItem(k, v);
-      toast('Restored. Reloading…'); setTimeout(() => location.reload(), 800);
-    } catch (e) { toast(e.message || 'That backup could not be read', 4000); }
+      const keep = {}; for (const [k, v] of Object.entries(data)) if (cats.includes(pgaCat(k))) keep[k] = v;
+      const file = await sfLock({ cats, data: keep, signins: cats.includes('signins') ? signins : [] }, pass);
+      closeModal();
+      await sfSaveBytes(`PanGaze-settings-${new Date().toISOString().slice(0, 10)}.pangaze`, JSON.stringify(file));
+    } catch (e) { $('#sfErr').textContent = 'Couldn\'t make the file: ' + (e.message || e); $('#sfGo').disabled = false; }
+  };
+}
+
+function importBackup() {
+  openModal(`<div class="pad" style="padding:22px;max-width:560px"><h2 style="margin:0 0 4px">📂 Import settings from a file</h2>
+    <div class="muted" style="font-size:13px">Choose a PanGaze settings file (.pangaze), or an older backup (.json). You'll pick what to take from it next.</div>
+    <input type="file" id="bkFile" accept=".pangaze,.json,application/json,application/octet-stream,*/*" style="margin-top:12px">
+    <textarea id="bkTxt" placeholder="…or paste the file's text here" style="height:110px;margin-top:10px;font-family:monospace;font-size:11px"></textarea>
+    <div id="sfErr" style="color:#f87171;font-size:13px;min-height:18px;margin-top:6px"></div>
+    <div class="row" style="gap:10px"><button class="primary" id="bkGo">Next</button><button class="ghost" id="sfNo">Cancel</button></div></div>`);
+  $('#sfNo').onclick = closeModal;
+  $('#bkFile').onchange = async e => { const f = e.target.files[0]; if (f) { $('#bkTxt').value = await f.text(); $('#bkGo').click(); } };
+  $('#bkGo').onclick = () => {
+    let f; try { f = JSON.parse($('#bkTxt').value); } catch { return void ($('#sfErr').textContent = 'That isn\'t a PanGaze settings file.'); }
+    if (f.app === 'xtream-player' && f.data) return sfChoose({ data: f.data, signins: [] });          // older, unlocked backup
+    if (f.app !== 'pangaze-settings' || !f.data) return void ($('#sfErr').textContent = 'That isn\'t a PanGaze settings file.');
+    openModal(`<div class="pad" style="padding:22px;max-width:480px"><h2 style="margin:0 0 4px">🔒 Unlock the file</h2>
+      <div class="muted" style="font-size:13px">Saved ${f.created ? new Date(f.created).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''}${f.from ? ' on ' + esc(f.from) : ''}. Type the password it was saved with.</div>
+      <input id="sfPass" type="password" style="margin-top:12px" autocomplete="current-password">
+      <div id="sfErr" style="color:#f87171;font-size:13px;min-height:18px;margin-top:6px"></div>
+      <div class="row" style="gap:10px"><button class="primary" id="sfOpen">Unlock</button><button class="ghost" id="sfNo">Cancel</button></div></div>`);
+    $('#sfNo').onclick = closeModal;
+    $('#sfPass').onkeydown = e => { if (e.key === 'Enter') $('#sfOpen').click(); };
+    setTimeout(() => $('#sfPass').focus(), 50);
+    $('#sfOpen').onclick = async () => {
+      $('#sfOpen').disabled = true; $('#sfErr').textContent = 'Unlocking…';
+      try { sfChoose(await sfUnlock(f, $('#sfPass').value)); }
+      catch { $('#sfErr').textContent = 'Wrong password (or the file is damaged).'; $('#sfOpen').disabled = false; }
+    };
+  };
+}
+
+// what's in the file → tick what to take → it replaces those things on this device
+function sfChoose(c) {
+  const have = {};
+  for (const k of Object.keys(c.data || {})) { const cat = pgaCat(k); if (cat) have[cat] = (have[cat] || 0) + 1; }
+  if ((c.signins || []).length) have.signins = c.signins.length;
+  const cats = SF_CATS();
+  if (!IS_APP && have.signins) cats.push(['signins', '🔐 Saved sign-ins', 'Only the Android app can use these']);
+  openModal(`<div class="pad" style="padding:22px;max-width:560px"><h2 style="margin:0 0 4px">📂 Choose what to import</h2>
+    <div class="muted" style="font-size:13px">Anything you tick replaces what's on this device. This device's own TV mode and connection choices are kept.</div>
+    ${sfCatList(cats, have)}
+    <div id="sfErr" style="color:#f87171;font-size:13px;min-height:18px"></div>
+    <div class="row" style="gap:10px"><button class="primary" id="sfIn">📂 Import</button><button class="ghost" id="sfNo">Cancel</button></div></div>`);
+  if (!IS_APP) { const x = $('[data-sf="signins"]'); if (x) { x.checked = false; x.disabled = true; } }
+  $('#sfNo').onclick = closeModal;
+  $('#sfIn').onclick = async () => {
+    const pick = $$('[data-sf]').filter(x => x.checked).map(x => x.dataset.sf);
+    if (!pick.length) return void ($('#sfErr').textContent = 'Tick at least one thing to import.');
+    let n = 0;
+    for (const [k, v0] of Object.entries(c.data || {})) {
+      const cat = pgaCat(k); if (!cat || !pick.includes(cat)) continue;
+      let v = v0;
+      if (k === 'xp.settings') try { const mine = JSON.parse(localStorage.getItem(k) || '{}'), theirs = JSON.parse(v); for (const d of ['tvMode', 'tvScale', 'forceProxy']) if (d in mine) theirs[d] = mine[d]; else delete theirs[d]; v = JSON.stringify(theirs); } catch {}
+      try { localStorage.setItem(k, v); pgaTouch(k); n++; } catch {}
+    }
+    if (pick.includes('signins') && IS_APP && (c.signins || []).length) try { n += (await nat('vault', { cmd: 'import', items: c.signins })).imported || 0; } catch {}
+    closeModal();
+    toast(`✅ Imported ${n} item${n === 1 ? '' : 's'}. Restarting PanGaze…`, 3000);
+    setTimeout(() => location.reload(), 1200);
   };
 }
 
