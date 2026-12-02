@@ -58,7 +58,10 @@ public class WebAppActivity extends Activity {
         return c.smallestScreenWidthDp >= 600 || (c.uiMode & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION;
     }
     private WebView web;
-    private FrameLayout root;
+    private FrameLayout root;                 // the site (and its loading cover)
+    private FrameLayout outer;                // bar + site; a full-screen video goes on top of everything
+    private LinearLayout col;
+    private LinearLayout bar;                 // "‹ PanGaze" … site name … "✕"
     private LinearLayout cover;               // "Loading Spotify…" / "Couldn't load Spotify"
     private TextView coverText;
     private ProgressBar spinner;
@@ -74,14 +77,21 @@ public class WebAppActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
+        outer = new FrameLayout(this);
+        outer.setBackgroundColor(Color.BLACK);
+        outer.setFitsSystemWindows(true);          // stays clear of the status and navigation bars
+        col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        outer.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        buildBar();
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
-        root.setFitsSystemWindows(true);           // stays clear of the status and navigation bars
+        col.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         buildCover();
-        setContentView(root);
+        setContentView(outer);
 
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
@@ -131,9 +141,9 @@ public class WebAppActivity extends Activity {
             public void onShowCustomView(View v, CustomViewCallback cb) {
                 if (custom != null) { cb.onCustomViewHidden(); return; }
                 custom = v; customCb = cb;
-                root.setFitsSystemWindows(false);
-                root.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                web.setVisibility(View.GONE);
+                outer.setFitsSystemWindows(false);
+                outer.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                col.setVisibility(View.GONE);
                 getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
                 if (getResources().getConfiguration().smallestScreenWidthDp < 600)
@@ -163,11 +173,11 @@ public class WebAppActivity extends Activity {
 
     private void exitFullScreen() {
         if (custom == null) return;
-        root.removeView(custom);
+        outer.removeView(custom);
         custom = null;
-        web.setVisibility(View.VISIBLE);
-        root.setFitsSystemWindows(true);
-        root.requestApplyInsets();
+        col.setVisibility(View.VISIBLE);
+        outer.setFitsSystemWindows(true);
+        outer.requestApplyInsets();
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
         setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         if (customCb != null) customCb.onCustomViewHidden();
@@ -175,6 +185,55 @@ public class WebAppActivity extends Activity {
     }
 
     private int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
+
+    /** A slim bar above the site (never over it, so the site keeps its full layout):
+     *  "‹ PanGaze" goes back to PanGaze with the music still playing; "✕" closes the site. */
+    private void buildBar() {
+        bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(0xFF0E1116);
+        bar.setPadding(dp(6), 0, dp(6), 0);
+        Button back = barButton("‹  PanGaze", 0xFF3B82F6, Color.WHITE);
+        back.setContentDescription("Back to PanGaze");
+        back.setOnClickListener(v -> toPanGaze());
+        bar.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)));
+        TextView name = new TextView(this);
+        name.setText(siteName());
+        name.setTextColor(0xFF9CA3AF);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        name.setGravity(Gravity.CENTER);
+        bar.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button close = barButton("✕", 0xFF1F2937, 0xFFE5E7EB);
+        close.setContentDescription("Close " + siteName());
+        close.setOnClickListener(v -> { WebAppService.stop(this); finishAndRemoveTask(); toPanGaze(); });
+        bar.addView(close, new LinearLayout.LayoutParams(dp(44), dp(34)));
+        col.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+    }
+
+    private Button barButton(String text, int bgColor, int fg) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(fg);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setMinWidth(0); b.setMinHeight(0); b.setMinimumWidth(0); b.setMinimumHeight(0);
+        b.setPadding(dp(14), 0, dp(14), 0);
+        android.graphics.drawable.StateListDrawable st = new android.graphics.drawable.StateListDrawable();
+        GradientDrawable on = new GradientDrawable(); on.setColor(bgColor); on.setCornerRadius(dp(17)); on.setStroke(dp(2), Color.WHITE);
+        GradientDrawable off = new GradientDrawable(); off.setColor(bgColor); off.setCornerRadius(dp(17));
+        st.addState(new int[]{android.R.attr.state_focused}, on);      // TV remote: a white ring shows which is picked
+        st.addState(new int[]{android.R.attr.state_pressed}, on);
+        st.addState(new int[]{}, off);
+        b.setBackground(st);
+        b.setFocusable(true);
+        return b;
+    }
+
+    /** Back to PanGaze; the site stays open (and keeps playing) behind it. */
+    private void toPanGaze() {
+        startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
 
     private void buildCover() {
         cover = new LinearLayout(this);
@@ -262,7 +321,7 @@ public class WebAppActivity extends Activity {
             if (custom != null) { exitFullScreen(); return true; }
             if (web != null && web.canGoBack() && cover.getVisibility() != View.VISIBLE) { web.goBack(); return true; }
             // back to PanGaze; Spotify stays open (and keeps playing) until closed from its notification
-            if (!moveTaskToBack(true)) finish();
+            toPanGaze();
             return true;
         }
         return super.onKeyDown(code, e);
