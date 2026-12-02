@@ -345,6 +345,11 @@ public class MainActivity extends Activity {
                     if ("play".equals(in.optString("cmd"))) runOnUiThread(this::askNotificationPermission);   // the "playing" notification keeps it going
                     AudioService.command(getApplicationContext(), in);
                     break;
+                case "webapp": {          // Spotify / YouTube web versions inside the app
+                    String a = "spotify".equals(in.optString("app")) ? "spotify" : "youtube";
+                    runOnUiThread(() -> { askNotificationPermission(); WebAppActivity.open(this, a, isTv()); });
+                    break;
+                }
                 case "update":            // download the newest APK and open the installer
                     Updater.start(this, in.optString("url"));
                     out.put("ok", true);

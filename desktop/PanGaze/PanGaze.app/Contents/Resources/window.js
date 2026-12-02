@@ -41,6 +41,12 @@ ObjC.registerSubclass({
 function handle(m, wv) {
   if (m.cmd === 'open' && m.url) {
     if (isOurs(m.url)) makeWindow(m.url, false); else openOutside(m.url);
+  } else if (m.cmd === 'webapp' && m.url) {
+    // Spotify / YouTube web versions in their own PanGaze window (one each; reused if already open)
+    const key = 'web-' + (m.name || 'site');
+    const open = wins.find(w => w.key === key && w.win.isVisible);
+    if (open) open.win.makeKeyAndOrderFront(null);
+    else makeWindow(m.url, false, key);
   } else if (m.cmd === 'copy') {
     const pb = $.NSPasteboard.generalPasteboard;
     pb.clearContents;
@@ -72,7 +78,7 @@ function js(wv, src) { if (wv && !wv.isNil()) wv.evaluateJavaScriptCompletionHan
 
 const bridge = $.PGBridge.alloc.init;
 
-function makeWindow(url, main) {
+function makeWindow(url, main, key) {
   const cfg = $.WKWebViewConfiguration.alloc.init;
   cfg.setMediaTypesRequiringUserActionForPlayback(0);           // videos may start without a click
   cfg.setApplicationNameForUserAgent($('Version/17.0 Safari/605.1.15 PanGazeMac/1'));
@@ -94,14 +100,15 @@ function makeWindow(url, main) {
   win.setReleasedWhenClosed(false);
   win.setCollectionBehavior(1 << 7);                               // green button = full screen
   win.setBackgroundColor($.NSColor.colorWithCalibratedRedGreenBlueAlpha(0.05, 0.06, 0.09, 1));
-  if (!win.setFrameAutosaveName($(main ? 'PanGazeMain' : 'PanGazeHelp')) || !win.setFrameUsingName($(main ? 'PanGazeMain' : 'PanGazeHelp'))) win.center;
-  if (!main && wins.length) {
+  const fname = main ? 'PanGazeMain' : key ? 'PanGaze-' + key : 'PanGazeHelp';
+  if (!win.setFrameAutosaveName($(fname)) || !win.setFrameUsingName($(fname))) win.center;
+  if (!main && !key && wins.length) {
     const f = wins[wins.length - 1].win.frame; win.setFrameTopLeftPoint($.NSMakePoint(f.origin.x + 30, f.origin.y + f.size.height - 30));
   }
   wv.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString($(url))));
   win.makeKeyAndOrderFront(null);
   win.makeFirstResponder(wv);
-  wins.push({ win: win, wv: wv });
+  wins.push({ win: win, wv: wv, key: key || '' });
   return win;
 }
 
