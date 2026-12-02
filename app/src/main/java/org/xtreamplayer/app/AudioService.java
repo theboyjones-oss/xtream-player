@@ -18,8 +18,17 @@ import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.session.LibraryResult;
+import androidx.media3.session.MediaLibraryService;
 import androidx.media3.session.MediaSession;
-import androidx.media3.session.MediaSessionService;
+
+import com.google.common.collect.ImmutableList;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
+import com.google.common.util.concurrent.SettableFuture;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.json.JSONObject;
 
@@ -30,14 +39,18 @@ import org.json.JSONObject;
  *    (play/pause; next/previous = next/previous station, or skip ahead/back in a podcast),
  *  - pause for phone calls and when the earphones are unplugged or disconnected.
  * The page drives it through /native/audio and hears back through window.xpAudio(state).
+ *
+ * Android Auto (and other car / watch media screens) browse it too: radio favourites, recent stations,
+ * TV channels as sound only, and podcasts (CarLibrary). Only sound is ever played here (video is switched
+ * off), so it's safe while driving; Android Auto itself never shows video from media apps.
  */
-public class AudioService extends MediaSessionService {
+public class AudioService extends MediaLibraryService {
 
     static AudioService inst;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private ExoPlayer exo;
-    private MediaSession session;
+    private MediaLibrarySession session;
     private String url = "";
     private JSONObject meta = new JSONObject();
     private boolean ended;
@@ -73,6 +86,8 @@ public class AudioService extends MediaSessionService {
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build();
+        // sound only: TV channels played here (Android Auto) never decode their pictures
+        exo.setTrackSelectionParameters(exo.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build());
         exo.addListener(new Player.Listener() {
             @Override public void onIsPlayingChanged(boolean p) { if (p) playingSince = System.currentTimeMillis(); report(); }
             @Override public void onPlaybackStateChanged(int s) {
@@ -83,9 +98,22 @@ public class AudioService extends MediaSessionService {
                 if (reconnect()) return;
                 error = e.getErrorCodeName(); report(); error = null;
             }
+            // something chosen in the car (or the next/previous station there): keep our own record in step
+            @Override public void onMediaItemTransition(MediaItem item, int reason) {
+                if (item == null || item.localConfiguration == null) return;
+                String u = item.localConfiguration.uri.toString();
+                if (u.equals(url)) return;
+                url = u; ended = false; retries = 0; playingSince = 0;
+                try {
+                    String m = item.mediaMetadata.extras == null ? null : item.mediaMetadata.extras.getString("pgMeta");
+                    meta = m == null ? new JSONObject() : new JSONObject(m);
+                } catch (Exception ex) { meta = new JSONObject(); }
+                MAIN.removeCallbacks(idleStop);
+                report();
+            }
         });
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        session = new MediaSession.Builder(this, new Skipper(exo))
+        session = new MediaLibrarySession.Builder(this, new Skipper(exo), new Library())
                 .setSessionActivity(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .build();
         // Hand the session to the service now. Without this (no media controller ever connects) the service
@@ -115,7 +143,12 @@ public class AudioService extends MediaSessionService {
         @Override public void seekToNextMediaItem() { skip(1); }
         @Override public void seekToPrevious() { skip(-1); }
         @Override public void seekToPreviousMediaItem() { skip(-1); }
-        private void skip(int d) { MainActivity.js("window.xpAudioSkip && xpAudioSkip(" + d + ")"); }
+        private void skip(int d) {
+            // started from the car: next / previous in that list; otherwise the page decides
+            MediaItem next = CarLibrary.step(AudioService.this, exo.getCurrentMediaItem(), d);
+            if (next != null) { exo.setMediaItem(next); exo.prepare(); exo.play(); return; }
+            MainActivity.js("window.xpAudioSkip && xpAudioSkip(" + d + ")");
+        }
     }
 
     private void run(JSONObject in) {
@@ -214,7 +247,50 @@ public class AudioService extends MediaSessionService {
     }
 
     @Override
-    public MediaSession onGetSession(MediaSession.ControllerInfo controller) { return session; }
+    public MediaLibrarySession onGetSession(MediaSession.ControllerInfo controller) { return session; }
+
+    /** What the car's screen can browse and play. */
+    private final class Library implements MediaLibrarySession.Callback {
+        @Override
+        public ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(MediaLibrarySession s, MediaSession.ControllerInfo b, LibraryParams params) {
+            return Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.folder(CarLibrary.ROOT, "PanGaze", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED), params));
+        }
+        @Override
+        public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> onGetChildren(MediaLibrarySession s, MediaSession.ControllerInfo b,
+                                                                                    String parentId, int page, int pageSize, LibraryParams params) {
+            SettableFuture<LibraryResult<ImmutableList<MediaItem>>> f = SettableFuture.create();
+            new Thread(() -> {      // podcast episodes come from the internet: not on the main thread
+                List<MediaItem> all = CarLibrary.children(AudioService.this, parentId);
+                int from = Math.max(0, page) * Math.max(1, pageSize), to = Math.min(all.size(), from + Math.max(1, pageSize));
+                f.set(LibraryResult.ofItemList(from >= all.size() ? ImmutableList.of() : ImmutableList.copyOf(all.subList(from, to)), params));
+            }).start();
+            return f;
+        }
+        @Override
+        public ListenableFuture<LibraryResult<MediaItem>> onGetItem(MediaLibrarySession s, MediaSession.ControllerInfo b, String mediaId) {
+            SettableFuture<LibraryResult<MediaItem>> f = SettableFuture.create();
+            new Thread(() -> {
+                MediaItem m = CarLibrary.find(AudioService.this, mediaId);
+                f.set(m == null ? LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) : LibraryResult.ofItem(m, null));
+            }).start();
+            return f;
+        }
+        /** The car asks to play items by name only: fill in their addresses. */
+        @Override
+        public ListenableFuture<List<MediaItem>> onAddMediaItems(MediaSession s, MediaSession.ControllerInfo c, List<MediaItem> items) {
+            SettableFuture<List<MediaItem>> f = SettableFuture.create();
+            new Thread(() -> {
+                List<MediaItem> out = new ArrayList<>();
+                for (MediaItem m : items) {
+                    if (m.localConfiguration != null) { out.add(m); continue; }
+                    MediaItem full = CarLibrary.find(AudioService.this, m.mediaId);
+                    if (full != null) out.add(full);
+                }
+                f.set(out);
+            }).start();
+            return f;
+        }
+    }
 
     /** Swiped away from recent apps: keep playing if something is playing, otherwise finish. */
     @Override

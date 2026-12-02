@@ -757,7 +757,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (j)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (k)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1288,6 +1288,7 @@ function getStore(name, d) { return LS.get(storeKey(name), d); }
 function setStore(name, v, fromSync, quiet) {
   LS.set(storeKey(name), v);
   if (name === 'resume' && typeof watchNextSoon === 'function') watchNextSoon();
+  if (/^(radiofav|radiorecent|pods|fav)$/.test(name) && typeof carSync === 'function') carSync();
   if (!fromSync) { LS.set(storeKey(name) + '@t', Date.now()); if (!quiet && typeof syncSoon === 'function') syncSoon(); }
 }
 /* resume positions: { key: {t, d, u, title, img, kind, id, ext, series, se} } */
@@ -4384,7 +4385,37 @@ function homeTiles() {
   // small icon tiles: the name pops out underneath when one is focused or hovered (phones show it always)
   return `<nav class="hTiles" aria-label="Sections" style="--cols:${tileCols(t.length)}">${t.map(([v, label, sub]) => `<button class="htile t-${v}" data-go="${v}" aria-label="${esc(label)}: ${esc(sub)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HICON[v]}"/></svg><span class="hl"><b>${label}</b><small>${sub}</small></span></button>`).join('')}</nav>`;
 }
+/* Android Auto: send the app the lists the car can show: radio favourites, recent stations, TV channels
+   (favourites, or the first 100; the car only ever plays their sound) and podcasts. Only when they change. */
+let carT = 0, carLast = '';
+function carSync() {
+  if (!IS_APP) return;
+  clearTimeout(carT);
+  carT = setTimeout(() => {
+    try {
+      const rs = st => ({ name: st.name, url: st.url_resolved || st.url || '', art: st.favicon || '', sub: stationSub(st) || 'Radio', hls: !!(st.hls || /\.m3u8($|\?)/i.test(st.url_resolved || '')),
+        st: { stationuuid: st.stationuuid, name: st.name, url_resolved: st.url_resolved, url: st.url, favicon: st.favicon, tags: st.tags, country: st.country, countrycode: st.countrycode, codec: st.codec, bitrate: st.bitrate, hls: st.hls } });
+      let tv = [];
+      if (S.acc && Array.isArray(S.live) && S.live.length) {
+        const fav = (favs().live || []).map(String), byId = new Map(S.live.map(c => [String(c.stream_id), c]));
+        const chans = fav.length ? fav.map(id => byId.get(id)).filter(Boolean) : visibleLive(S.live).slice(0, 100);
+        tv = chans.slice(0, 150).map(c => ({ name: c.name, url: liveUrl(c, 'ts'), art: c.stream_icon || '', sub: 'TV · sound only' }));
+      }
+      const lib = {
+        radio: radioFavs().slice(0, 100).map(rs),
+        recent: getStore('radiorecent', []).slice(0, 30).map(rs),
+        tv,
+        pods: podSubs().filter(p => p.feedUrl).slice(0, 50).map(p => ({ feedUrl: p.feedUrl, name: p.name, img: p.img || '' }))
+      };
+      const j = JSON.stringify(lib);
+      if (j === carLast) return;
+      carLast = j;
+      nat('carlib', { lib }).catch(() => { carLast = ''; });
+    } catch {}
+  }, 2500);
+}
 function renderHome() {
+  carSync();
   if (!S.acc) return;
   const box = $('#homeWrap'); const n = nowS();
   const keepFocus = document.activeElement && box.contains(document.activeElement) ? focusKey(document.activeElement) : null;

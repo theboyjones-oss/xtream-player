@@ -378,6 +378,9 @@ public class MainActivity extends Activity {
                     out.put("on", Vault.enabled(this)).put("items", Vault.list(this));
                     break;
                 }
+                case "carlib":            // the lists Android Auto shows (radio, TV sound-only, podcasts)
+                    CarLibrary.save(getApplicationContext(), in.optJSONObject("lib") == null ? new JSONObject() : in.optJSONObject("lib"));
+                    break;
                 case "savefile": {        // "Save as": the person picks where (Downloads, Drive, a USB stick …)
                     pendingSave = android.util.Base64.decode(in.optString("b64"), android.util.Base64.DEFAULT);
                     pendingSaveName = in.optString("name", "PanGaze-settings.pangaze").replaceAll("[\\\\/:*?\"<>|]", "_");
