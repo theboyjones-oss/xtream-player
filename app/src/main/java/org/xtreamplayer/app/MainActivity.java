@@ -347,7 +347,11 @@ public class MainActivity extends Activity {
                     break;
                 case "webapp": {          // Spotify / YouTube web versions inside the app
                     String a = "spotify".equals(in.optString("app")) ? "spotify" : "youtube";
-                    runOnUiThread(() -> { askNotificationPermission(); WebAppActivity.open(this, a, isTv()); });
+                    boolean tv = isTv();
+                    runOnUiThread(() -> {
+                        try { WebAppActivity.open(this, a, tv); askNotificationPermission(); }
+                        catch (Exception e) { openExternal(WebAppActivity.urlFor(a, tv)); }   // couldn't open it inside: use the browser
+                    });
                     break;
                 }
                 case "update":            // download the newest APK and open the installer

@@ -756,7 +756,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (b)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (c)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -908,6 +908,9 @@ body.tv .hlpB{font-size:17px}
 
 <script>
 'use strict';
+// Mac app: Spotify / YouTube open in a PanGaze window by loading PanGaze with #webapp=…, which goes straight to the site
+// (works with every version of the Mac window, which opens PanGaze's own addresses in a new PanGaze window).
+if (/^#webapp=(spotify|youtube)$/.test(location.hash)) location.replace(location.hash === '#webapp=spotify' ? 'https://open.spotify.com/' : 'https://www.youtube.com/');
 /* =========================================================
    PanGaze — single-file all-in-one media player
    Live TV · EPG (now/next, per-channel schedule, grid guide)
@@ -4240,7 +4243,7 @@ function openWebApp(name) {
   if (radio.cur) radioStop();
   if (S.playing) stopPlayback();
   if (IS_APP) return void nat('webapp', { app: name }).catch(() => toast('Couldn\'t open ' + (name === 'spotify' ? 'Spotify' : 'YouTube')));
-  if (IS_MAC_APP) return void window.webkit.messageHandlers.pg.postMessage(JSON.stringify({ cmd: 'webapp', url, name }));
+  if (IS_MAC_APP) return void window.open(location.origin + '/#webapp=' + name);   // a new PanGaze window
   window.open(url, '_blank', 'noopener');
 }
 function homeTiles() {
