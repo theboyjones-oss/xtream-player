@@ -757,7 +757,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (h)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (i)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -2061,6 +2061,23 @@ function plog(kind, it, detail, player) {
   } catch {}
 }
 window.xpLog = j => { try { const o = typeof j === 'string' ? JSON.parse(j) : j; plog(o.kind || 'info', S.playing, o.detail, o.player); } catch {} };
+/* Saved sign-ins (Android app): the app keeps them, encrypted, on this device only. This page only ever sees
+   which sites have one and the user name, never a password. */
+async function vaultOpen(cmd) {
+  let v; try { v = await nat('vault', cmd || { cmd: 'list' }); } catch { return toast('Couldn\'t open saved sign-ins'); }
+  const names = { spotify: 'Spotify', youtube: 'YouTube' };
+  const when = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  openModal(`<div class="pad" style="padding:22px;max-width:560px"><h2 style="margin:0 0 4px">🔑 Saved sign-ins</h2>
+    <div class="muted" style="font-size:13px;line-height:1.45">Kept on this device only, encrypted with a key that can't leave it. Never in the cloud, never in backups, never synced to your other devices. When you sign in to Spotify or YouTube in PanGaze, it offers to save the details; press 🔑 at the top of the screen to sign in with them.</div>
+    <div class="row" style="align-items:center;margin-top:14px"><span style="flex:1">Offer to save sign-ins</span><button id="vOn">${v.on ? 'On' : 'Off'}</button></div>
+    <div style="margin-top:12px">${(v.items || []).length ? v.items.map(i => `<div class="row" style="align-items:center;padding:8px 0;border-top:1px solid var(--edge)"><span style="flex:1"><b>${esc(names[i.site] || i.site)}</b><br><span class="muted" style="font-size:12px">${esc(i.user)} · saved ${esc(when(i.t))}</span></span><button data-vdel="${esc(i.site)}">Delete</button></div>`).join('')
+      : '<div class="muted" style="font-size:13px">Nothing saved yet.</div>'}</div>
+    <div class="row" style="margin-top:16px;gap:10px;justify-content:flex-end">${(v.items || []).length ? '<button id="vDelAll">Delete all</button>' : ''}<button class="primary" id="vDone">Done</button></div></div>`);
+  $('#vOn').onclick = () => vaultOpen({ cmd: 'on', on: !v.on });
+  $$('[data-vdel]').forEach(b => b.onclick = () => vaultOpen({ cmd: 'delete', site: b.dataset.vdel }));
+  if ($('#vDelAll')) $('#vDelAll').onclick = async () => { if (await askYes('Delete all saved sign-ins on this device?', 'Delete all')) vaultOpen({ cmd: 'delete', site: '' }); };
+  $('#vDone').onclick = () => closeModal();
+}
 function plogOpen() {
   const l = LS.get('xp.plog', []), icon = { error: '⚠️', switch: '↪️', info: '↻' };
   const fmt = t => { const d = new Date(t); return FMT_D.format(d) + ' ' + FMT_T.format(d); };
@@ -3010,6 +3027,8 @@ function openSettings() {
     <h3 style="margin:22px 0 0">👤 PanGaze account</h3>
     <div class="muted" style="font-size:12px">One account for all your devices. Sign in on a new phone, TV or computer and choose what to copy across: TV logins, settings, profiles, favourites, history, Debrid, Trakt and My Media. It's kept on your ${HOST()}.</div>
     <div id="sPga" style="margin-top:8px"></div>
+    ${IS_APP ? `<h3 style="margin:22px 0 0">🔑 Saved sign-ins</h3>
+    <div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="font-size:13px;flex:1">Spotify and YouTube user names and passwords, kept on this device only: encrypted, never in the cloud and never synced. Press 🔑 at the top of Spotify or YouTube to sign in.</span><button id="sVault">Manage</button></div>` : ''}
     <h3 style="margin:22px 0 0">Playback problems</h3>
     <div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="font-size:13px;flex:1">Streams on this device that failed, switched player or reconnected.</span><button id="sPlog">Show (${LS.get('xp.plog', []).length})</button></div>
     <h3 style="margin:22px 0 0">Sync between devices</h3>
@@ -3074,6 +3093,7 @@ function openSettings() {
   $('#sTheme').onchange = themeLive; $('#sBg').onchange = themeLive;
   if ($('#sAfx')) $('#sAfx').onclick = () => afxOffer(true);
   $('#sPlog').onclick = () => plogOpen();
+  if ($('#sVault')) $('#sVault').onclick = () => vaultOpen();
   $('#sSyncNow').onclick = async () => {
     $('#sSyncState').textContent = 'Syncing…';
     const codeErr = await syncSaveForm();

@@ -352,6 +352,13 @@ public class MainActivity extends Activity {
                         catch (Exception e) { openExternal("youtube".equals(cmd) ? WebAppActivity.YT_URL : WebAppActivity.URL); }   // couldn't open it inside: use the browser
                     });
                     break;
+                case "vault": {           // saved sign-ins (this device only): Settings lists / deletes them, turns them on or off
+                    String vc = in.optString("cmd");
+                    if ("delete".equals(vc)) Vault.delete(this, in.optString("site"));
+                    if ("on".equals(vc)) Vault.setEnabled(this, in.optBoolean("on", true));
+                    out.put("on", Vault.enabled(this)).put("items", Vault.list(this));
+                    break;
+                }
                 case "update":            // download the newest APK and open the installer
                     Updater.start(this, in.optString("url"));
                     out.put("ok", true);

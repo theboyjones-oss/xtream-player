@@ -15,7 +15,10 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.app.AlertDialog;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.widget.Toast;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -122,6 +125,8 @@ public class WebAppActivity extends Activity {
         web.setFocusableInTouchMode(true);
 
         if (yt()) startAdBlock();
+        signinJs = asset("signin.js");
+        web.addJavascriptInterface(new VaultBridge(), "PGVault");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -138,7 +143,10 @@ public class WebAppActivity extends Activity {
                 return !("http".equals(s) || "https".equals(s));
             }
             @Override
-            public void onPageFinished(WebView v, String url) { if (!failed) h.postDelayed(() -> { if (!failed) showCover(null); }, 400); }
+            public void onPageFinished(WebView v, String url) {
+                if (signinJs != null) v.evaluateJavascript(signinJs, null);
+                if (pendingFill != null) { JSONObject c = pendingFill; pendingFill = null; h.postDelayed(() -> fill(c), 900); }
+                if (!failed) h.postDelayed(() -> { if (!failed) showCover(null); }, 400); }
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) { failed = true; showCover("Couldn't load " + siteName() + ". Check the internet connection and try again."); }
@@ -185,6 +193,97 @@ public class WebAppActivity extends Activity {
         boolean big = big();
         return "Mozilla/5.0 (Linux; Android " + Build.VERSION.RELEASE + "; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chrome
                 + (big ? " Safari/537.36" : " Mobile Safari/537.36");
+    }
+
+    /* ---------- saved sign-ins (this device only: see Vault) ---------- */
+    private String signinJs;
+    private JSONObject pendingFill;          // details to type in once the sign-in page has loaded
+    private boolean asking;
+
+    private String asset(String name) {
+        try (InputStream in = getAssets().open(name)) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192]; int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            return bo.toString("UTF-8");
+        } catch (Exception e) { return null; }
+    }
+
+    /** "spotify.com" from "accounts.spotify.com": details are only ever typed into the site they were saved on. */
+    private static String domain(String url) {
+        try {
+            String h = android.net.Uri.parse(url).getHost();
+            if (h == null) return "";
+            String[] p = h.toLowerCase(Locale.ROOT).split("\\.");
+            return p.length < 2 ? h : p[p.length - 2] + "." + p[p.length - 1];
+        } catch (Exception e) { return ""; }
+    }
+
+    /** What the page can call: only "here are details the person just signed in with". It can't read anything back. */
+    private final class VaultBridge {
+        @JavascriptInterface
+        public void offer(String user, String pass) {
+            if (user == null || pass == null || user.isEmpty() || pass.isEmpty() || user.length() > 200 || pass.length() > 200) return;
+            runOnUiThread(() -> offerSave(user, pass));
+        }
+    }
+
+    /** After a sign-in: if it worked (the password box has gone), offer to save the details on this device. */
+    private void offerSave(String user, String pass) {
+        if (web == null || asking || !Vault.enabled(this)) return;
+        final String url = web.getUrl() == null ? home() : web.getUrl();
+        JSONObject had = Vault.get(this, site());
+        if (had != null && user.equals(had.optString("user")) && pass.equals(had.optString("pass"))) return;
+        asking = true;
+        h.postDelayed(() -> {
+            if (web == null) { asking = false; return; }
+            web.evaluateJavascript("[].slice.call(document.querySelectorAll('input[type=password]')).some(function(i){return i.offsetParent!==null&&i.value})", r -> {
+                if ("true".equals(r) && domain(String.valueOf(web.getUrl())).equals(domain(url))) { asking = false; return; }   // still on the sign-in page: it didn't work
+                new AlertDialog.Builder(this)
+                        .setTitle(had == null ? "Save your " + siteName() + " sign-in?" : "Update your saved " + siteName() + " sign-in?")
+                        .setMessage("PanGaze can keep " + user + " and the password on this device only: encrypted, never in the cloud and never synced. "
+                                + "Next time, press 🔑 at the top to sign in.")
+                        .setPositiveButton("Save", (d, w) -> {
+                            boolean ok = Vault.save(this, site(), user, pass, url);
+                            Toast.makeText(this, ok ? "Saved on this device" : "Couldn't save it", Toast.LENGTH_SHORT).show();
+                        })
+                        .setNegativeButton("Not now", null)
+                        .setOnDismissListener(d -> asking = false)
+                        .show();
+            });
+        }, 2500);
+    }
+
+    /** 🔑: types in the saved details (going to the sign-in page first if needed) and presses Log in. */
+    private void signIn() {
+        if (!Vault.enabled(this)) { Toast.makeText(this, "Saved sign-ins are turned off in PanGaze Settings", Toast.LENGTH_LONG).show(); return; }
+        JSONObject c = Vault.get(this, site());
+        if (c == null) { Toast.makeText(this, "No saved sign-in yet. Sign in once and PanGaze will offer to save it.", Toast.LENGTH_LONG).show(); return; }
+        web.evaluateJavascript("!!document.querySelector('input[type=password],input[type=email],input[autocomplete=username],input#login-username')", r -> {
+            String here = String.valueOf(web.getUrl());
+            if ("true".equals(r) && domain(here).equals(domain(c.optString("url")))) fill(c);
+            else { pendingFill = c; web.loadUrl(c.optString("url", home())); }
+        });
+    }
+
+    private void fill(JSONObject c) {
+        if (web == null || !domain(String.valueOf(web.getUrl())).equals(domain(c.optString("url")))) return;   // only on the site it was saved for
+        String js = "(function(c){function vis(e){return e&&e.offsetParent!==null}"
+                + "function setv(i,v){var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(i,v);"
+                + "i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}"
+                + "function userField(){return [].slice.call(document.querySelectorAll('input')).filter(function(i){var t=(i.type||'text').toLowerCase();"
+                + "return vis(i)&&(t==='email'||t==='text'||t==='tel')&&/user|email|login|identifier|account|phone/i.test([i.name,i.id,i.autocomplete,i.getAttribute('aria-label'),i.placeholder].join(' '))})[0]}"
+                + "function btns(){return [].slice.call(document.querySelectorAll('button,[role=button],input[type=submit]')).filter(vis)}"
+                + "function submit(){var b=btns().filter(function(b){return b.id==='login-button'||/^(log ?in|sign ?in|continue|next)$/i.test(((b.textContent||b.value||'')+'').trim())})[0]"
+                + "||btns().filter(function(b){return b.type==='submit'})[0];if(b)b.click()}"
+                + "var end=Date.now()+20000,did={};"
+                + "function step(){var p=[].slice.call(document.querySelectorAll('input[type=password]')).filter(vis)[0],u=userField();"
+                + "if(p&&!did.p){if(u&&u.value!==c.u)setv(u,c.u);setv(p,c.p);did.p=1;setTimeout(submit,350);return}"
+                + "if(!p&&u&&!did.u){setv(u,c.u);did.u=1;setTimeout(submit,350)}"
+                + "if(did.u&&!p&&!did.w){var w=btns().filter(function(b){return /password/i.test(b.textContent||'')&&!/forgot|reset/i.test(b.textContent||'')})[0];if(w){did.w=1;w.click()}}"
+                + "if(Date.now()<end)setTimeout(step,500)}step()})("
+                + "{u:" + JSONObject.quote(c.optString("user")) + ",p:" + JSONObject.quote(c.optString("pass")) + "})";
+        web.evaluateJavascript(js, null);
     }
 
     /* ---------- YouTube ad blocker ---------- */
@@ -263,6 +362,12 @@ public class WebAppActivity extends Activity {
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         name.setGravity(Gravity.CENTER);
         bar.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button keyBtn = barButton("🔑", 0xFF1F2937, 0xFFE5E7EB);
+        keyBtn.setContentDescription("Sign in with your saved details");
+        keyBtn.setOnClickListener(v -> signIn());
+        bar.addView(keyBtn, new LinearLayout.LayoutParams(dp(48), dp(34)));
+        View gap = new View(this);
+        bar.addView(gap, new LinearLayout.LayoutParams(dp(8), 1));
         Button close = barButton("✕", 0xFF1F2937, 0xFFE5E7EB);
         close.setContentDescription("Close " + siteName());
         close.setOnClickListener(v -> { WebAppService.stop(this); finishAndRemoveTask(); toPanGaze(); });
