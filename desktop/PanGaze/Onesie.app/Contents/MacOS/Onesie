@@ -45,7 +45,12 @@ else
   # away (so the Dock icon stops bouncing). If a window is already open, it's just brought to the front.
   SHOW="${TMPDIR:-/tmp}/onesie-show"
   if /usr/bin/pgrep -u "$(id -u)" -f "Resources/window.js" >/dev/null 2>&1; then
-    touch "$SHOW"; echo "  already open: brought to the front" >>"$WLOG"; exit 0
+    touch "$SHOW"
+    for i in 1 2 3 4 5 6; do sleep 0.5; [ -e "$SHOW" ] || { echo "  already open: brought to the front" >>"$WLOG"; exit 0; }; done
+    # an older or stuck window program that doesn't answer: close it and start afresh
+    echo "  an old window program didn't answer: restarting it" >>"$WLOG"
+    /usr/bin/pkill -u "$(id -u)" -f "Resources/window.js" >/dev/null 2>&1; sleep 1
+    /usr/bin/pkill -9 -u "$(id -u)" -f "Resources/window.js" >/dev/null 2>&1
   fi
   rm -f "$SHOW"
   ( PG_URL="$URL/" PG_ICON="$RES/Onesie.icns" PG_SHOW="$SHOW" /usr/bin/nohup /usr/bin/osascript -l JavaScript "$RES/window.js" </dev/null >>"$WLOG" 2>&1 & )
