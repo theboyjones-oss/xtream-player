@@ -53,7 +53,10 @@ else
     /usr/bin/pkill -9 -u "$(id -u)" -f "Resources/window.js" >/dev/null 2>&1
   fi
   rm -f "$SHOW"
-  ( PG_URL="$URL/" PG_ICON="$RES/Onesie.icns" PG_SHOW="$SHOW" /usr/bin/nohup /usr/bin/osascript -l JavaScript "$RES/window.js" </dev/null >>"$WLOG" 2>&1 & )
+  # on Apple-silicon Macs make sure it runs natively: started from this launcher it could end up under Rosetta
+  # (Intel emulation), where the window never appeared
+  ARCH=""; [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] && ARCH="/usr/bin/arch -arm64"
+  ( PG_URL="$URL/" PG_ICON="$RES/Onesie.icns" PG_SHOW="$SHOW" /usr/bin/nohup $ARCH /usr/bin/osascript -l JavaScript "$RES/window.js" </dev/null >>"$WLOG" 2>&1 & )
   # it opens the browser itself if it can't make a window; if it stopped at once for any other reason, use the browser
   sleep 3
   if /usr/bin/pgrep -u "$(id -u)" -f "Resources/window.js" >/dev/null 2>&1; then exit 0; fi
