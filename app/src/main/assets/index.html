@@ -312,13 +312,13 @@ body.tv .cu-it{scroll-margin:40px 0 10px}
 .vpnPill.on i{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.22)}
 .vpnPill.off{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);color:#fca5a5}
 .vpnPill.off i{background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.22)}
-.hTiles{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:78px;position:relative;z-index:2}   /* room for the name that pops out underneath */
-.htile{position:relative;display:flex;align-items:center;justify-content:center;width:104px;height:104px;padding:0;border-radius:24px;color:#f1f5f9;transition:transform .12s,box-shadow .12s}
-.htile svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+/* small square icon tiles, centred, in even rows (--cols is worked out from how many there are and the space: see tileCols) */
+.hTiles{--cols:8;display:flex;flex-wrap:wrap;justify-content:center;gap:14px;max-width:calc(var(--cols) * 78px + (var(--cols) - 1) * 14px);margin:4px auto 62px;position:relative;z-index:2}   /* room for the name that pops out underneath */
+.htile{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 78px;width:78px;height:78px;padding:0;border-radius:20px;color:#f1f5f9;transition:transform .12s,box-shadow .12s}
+.htile svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .htile .hl{position:absolute;top:calc(100% + 10px);left:50%;transform:translate(-50%,-4px);opacity:0;pointer-events:none;white-space:nowrap;text-align:center;padding:7px 12px;border-radius:10px;background:var(--toast);border:1px solid var(--edge);box-shadow:0 8px 24px rgba(0,0,0,.45);transition:opacity .12s,transform .12s;z-index:5}
 .htile:hover .hl,.htile:focus .hl,.htile:focus-visible .hl{opacity:1;transform:translate(-50%,0)}
-.htile:first-child .hl{left:0;transform:translate(0,-4px)}.htile:first-child:hover .hl,.htile:first-child:focus .hl{transform:none}
-.htile b{display:block;font-size:16px}
+.htile b{display:block;font-size:15px}
 .htile small{display:block;font-size:12px;opacity:.8;margin-top:1px;font-weight:500}
 .t-spotify{background:#123d22;border-color:#1d6035}.t-debrid{background:#3b2a0e;border-color:#5f4516}.t-rec{background:#4a1630;border-color:#6e2147}
 .htile:hover,.htile:focus-visible{border-color:#f8fafc;transform:translateY(-2px);box-shadow:0 0 0 2px #f8fafc,0 16px 36px rgba(0,0,0,.45);outline:none}
@@ -349,9 +349,9 @@ body.tv .htile:focus{outline:none;transform:scale(1.05);box-shadow:0 0 0 3px #f8
 .card.ncard .pbar{height:4px;border-radius:2px}.card.ncard .pbar i{background:var(--accent)}
 .card.ncard .cs{padding:0}
 .card.ncard .cu{position:static}
-@media(max-width:600px){.hTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:8px}
-  .htile{width:auto;height:auto;flex-direction:column;gap:6px;padding:12px 4px 8px;border-radius:16px}.htile svg{width:32px;height:32px}
-  .htile .hl{position:static;opacity:1;transform:none;background:none;border:0;box-shadow:none;padding:0}.htile .hl small{display:none}.htile b{font-size:12px;font-weight:600}}
+@media(max-width:600px){.hTiles{gap:10px;max-width:none;margin:2px 0 10px}
+  .htile{flex:0 0 calc((100% - (var(--cols) - 1) * 10px) / var(--cols) - .5px);min-width:0;width:auto;height:auto;aspect-ratio:1;flex-direction:column;gap:5px;padding:6px 2px;border-radius:16px}.htile svg{width:26px;height:26px}
+  .htile .hl{position:static;opacity:1;transform:none;background:none;border:0;box-shadow:none;padding:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}.htile .hl small{display:none}.htile b{font-size:10.5px;font-weight:600;letter-spacing:-.1px}}
 @media(max-width:600px){.hNow{align-items:flex-start}.hMeta{justify-content:flex-start}.card.contcard{width:250px}.card.ncard{width:210px}}
 .srHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .srHead h2{margin:0;font-size:20px}
@@ -756,7 +756,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (e)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (f)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -4244,6 +4244,14 @@ function openSpotify() {
   if (IS_MAC_APP) return void window.open(location.origin + '/#spotify');
   window.open('https://open.spotify.com/', '_blank', 'noopener');
 }
+// even rows: as few rows as fit, with the tiles shared out equally (e.g. on a phone 10 = 5 + 5, 8 = 4 + 4, 7 = 4 + 3)
+function tileCols(n) {
+  const w = ($('#homeWrap') && $('#homeWrap').clientWidth) || innerWidth;
+  const max = innerWidth <= 600 ? 5 : Math.max(3, Math.floor((w + 14) / (78 + 14)));
+  const rows = Math.ceil(n / max);
+  return Math.ceil(n / rows);
+}
+addEventListener('resize', () => { const n = $('#homeWrap .hTiles'); if (n) n.style.setProperty('--cols', tileCols(n.children.length)); });
 function homeTiles() {
   const xc = S.acc.type !== 'm3u', kids = kidsOn();
   const nLive = visibleLive(S.live || []).length, nRadio = radioFavs().length;
@@ -4260,7 +4268,7 @@ function homeTiles() {
     kids ? null : ['spotify', 'Spotify', 'Web player']
   ].filter(Boolean);
   // small icon tiles: the name pops out underneath when one is focused or hovered (phones show it always)
-  return `<nav class="hTiles" aria-label="Sections">${t.map(([v, label, sub]) => `<button class="htile t-${v}" data-go="${v}" aria-label="${esc(label)}: ${esc(sub)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HICON[v]}"/></svg><span class="hl"><b>${label}</b><small>${sub}</small></span></button>`).join('')}</nav>`;
+  return `<nav class="hTiles" aria-label="Sections" style="--cols:${tileCols(t.length)}">${t.map(([v, label, sub]) => `<button class="htile t-${v}" data-go="${v}" aria-label="${esc(label)}: ${esc(sub)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HICON[v]}"/></svg><span class="hl"><b>${label}</b><small>${sub}</small></span></button>`).join('')}</nav>`;
 }
 function renderHome() {
   if (!S.acc) return;
