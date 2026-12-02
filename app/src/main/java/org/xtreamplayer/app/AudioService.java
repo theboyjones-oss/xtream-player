@@ -1,0 +1,219 @@
+package org.xtreamplayer.app;
+
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.Nullable;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.ForwardingPlayer;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.session.MediaSession;
+import androidx.media3.session.MediaSessionService;
+
+import org.json.JSONObject;
+
+/**
+ * Radio and podcasts, played by the app itself rather than the web page, so they:
+ *  - keep playing with the screen off or the app in the background (foreground service + wake/Wi-Fi lock),
+ *  - answer Bluetooth earphone / headset buttons, the lock screen and the notification
+ *    (play/pause; next/previous = next/previous station, or skip ahead/back in a podcast),
+ *  - pause for phone calls and when the earphones are unplugged or disconnected.
+ * The page drives it through /native/audio and hears back through window.xpAudio(state).
+ */
+public class AudioService extends MediaSessionService {
+
+    static AudioService inst;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private ExoPlayer exo;
+    private MediaSession session;
+    private String url = "";
+    private JSONObject meta = new JSONObject();
+    private boolean ended;
+    private String error;
+    private int retries;            // live radio: reconnect by itself after a dropped connection
+    private long playingSince;
+
+    /** Runs a page command on the main thread (starting the service first if needed). */
+    static void command(Context c, JSONObject in) {
+        MAIN.post(() -> {
+            String cmd = in.optString("cmd");
+            if (inst == null) {
+                if (cmd.equals("stop") || cmd.equals("pause") || cmd.equals("state")) { if (cmd.equals("state")) MainActivity.js("window.xpAudio && xpAudio({active:false})"); return; }
+                try { c.startService(new Intent(c, AudioService.class)); } catch (Exception e) { MainActivity.js("window.xpAudio && xpAudio({error:'start'})"); return; }
+                MAIN.postDelayed(() -> { if (inst != null) inst.run(in); }, 60);
+                return;
+            }
+            inst.run(in);
+        });
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        inst = this;
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setUserAgent("PanGaze/1.0 (Android)")
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(15000).setReadTimeoutMs(30000);
+        exo = new ExoPlayer.Builder(this)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http)))
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+                .setHandleAudioBecomingNoisy(true)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .build();
+        exo.addListener(new Player.Listener() {
+            @Override public void onIsPlayingChanged(boolean p) { if (p) playingSince = System.currentTimeMillis(); report(); }
+            @Override public void onPlaybackStateChanged(int s) {
+                if (s == Player.STATE_ENDED) { if (reconnect()) return; ended = true; }
+                report();
+            }
+            @Override public void onPlayerError(PlaybackException e) {
+                if (reconnect()) return;
+                error = e.getErrorCodeName(); report(); error = null;
+            }
+        });
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        session = new MediaSession.Builder(this, new Skipper(exo))
+                .setSessionActivity(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+                .build();
+        MAIN.post(tick);
+    }
+
+    /** Earphone / notification next & previous: the page decides (next station, or skip in a podcast). */
+    private static final class Skipper extends ForwardingPlayer {
+        Skipper(Player p) { super(p); }
+        @Override public Player.Commands getAvailableCommands() {
+            return super.getAvailableCommands().buildUpon()
+                    .add(COMMAND_SEEK_TO_NEXT).add(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    .add(COMMAND_SEEK_TO_PREVIOUS).add(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM).build();
+        }
+        @Override public boolean isCommandAvailable(int c) {
+            return c == COMMAND_SEEK_TO_NEXT || c == COMMAND_SEEK_TO_NEXT_MEDIA_ITEM || c == COMMAND_SEEK_TO_PREVIOUS
+                    || c == COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM || super.isCommandAvailable(c);
+        }
+        @Override public boolean hasNextMediaItem() { return true; }
+        @Override public boolean hasPreviousMediaItem() { return true; }
+        @Override public void seekToNext() { skip(1); }
+        @Override public void seekToNextMediaItem() { skip(1); }
+        @Override public void seekToPrevious() { skip(-1); }
+        @Override public void seekToPreviousMediaItem() { skip(-1); }
+        private static void skip(int d) { MainActivity.js("window.xpAudioSkip && xpAudioSkip(" + d + ")"); }
+    }
+
+    private void run(JSONObject in) {
+        switch (in.optString("cmd")) {
+            case "play": {
+                String u = in.optString("url");
+                MAIN.removeCallbacks(idleStop);
+                if (!u.isEmpty() && !u.equals(url)) {
+                    url = u; ended = false; retries = 0; playingSince = 0;
+                    meta = in.optJSONObject("meta") == null ? new JSONObject() : in.optJSONObject("meta");
+                    MediaMetadata.Builder md = new MediaMetadata.Builder()
+                            .setTitle(meta.optString("title", "PanGaze"))
+                            .setArtist(meta.optString("artist", ""))
+                            .setAlbumTitle(meta.optString("album", "PanGaze"));
+                    String art = meta.optString("art", "");
+                    if (art.startsWith("http")) md.setArtworkUri(Uri.parse(art));
+                    MediaItem.Builder mi = new MediaItem.Builder().setUri(u).setMediaMetadata(md.build());
+                    if (meta.optBoolean("hls") || u.contains(".m3u8")) mi.setMimeType("application/x-mpegURL");
+                    exo.setMediaItem(mi.build(), (long) (in.optDouble("pos", 0) * 1000));
+                    exo.prepare();
+                } else if (exo.getPlaybackState() == Player.STATE_IDLE || exo.getPlaybackState() == Player.STATE_ENDED) {
+                    if (!meta.optBoolean("pod")) exo.seekToDefaultPosition();   // live radio: rejoin "now"
+                    exo.prepare();
+                }
+                exo.play();
+                break;
+            }
+            case "pause": exo.pause(); break;
+            case "seek": exo.seekTo(Math.max(0, (long) (in.optDouble("t", 0) * 1000))); report(); break;
+            case "volume": exo.setVolume((float) Math.max(0, Math.min(1, in.optDouble("v", 1)))); break;
+            case "stop": stopAll(); return;
+            case "state": break;
+        }
+        report();
+    }
+
+    /** A radio stream that was playing dropped (Wi-Fi blip, the station's server): join it again. */
+    private boolean reconnect() {
+        if (url.isEmpty() || meta.optBoolean("pod") || !exo.getPlayWhenReady()) return false;
+        if (System.currentTimeMillis() - playingSince > 60000) retries = 0;
+        if (playingSince == 0 || retries >= 6) return false;     // never played, or keeps failing: tell the page
+        retries++;
+        final String u = url;
+        MAIN.postDelayed(() -> {
+            if (exo == null || !u.equals(url)) return;
+            exo.seekToDefaultPosition(); exo.prepare(); exo.play();
+        }, 1500L * retries);
+        return true;
+    }
+
+    private void stopAll() {
+        url = ""; meta = new JSONObject(); retries = 0; playingSince = 0;
+        exo.stop(); exo.clearMediaItems();
+        report();
+        MAIN.removeCallbacks(idleStop);
+        MAIN.postDelayed(idleStop, 30000);
+    }
+
+    /** Nothing to play for a while: let the service (and its notification) go. */
+    private final Runnable idleStop = () -> { if (url.isEmpty()) stopSelf(); };
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (exo != null && exo.isPlaying()) report();
+            MAIN.postDelayed(this, 1000);
+        }
+    };
+
+    private void report() {
+        try {
+            JSONObject s = new JSONObject()
+                    .put("active", !url.isEmpty())
+                    .put("url", url)
+                    .put("playing", exo.isPlaying())
+                    .put("want", exo.getPlayWhenReady())
+                    .put("buffering", exo.getPlaybackState() == Player.STATE_BUFFERING)
+                    .put("pos", exo.getCurrentPosition() / 1000.0)
+                    .put("dur", exo.getDuration() == C.TIME_UNSET ? 0 : exo.getDuration() / 1000.0)
+                    .put("ended", ended)
+                    .put("st", meta.opt("st"));
+            if (error != null) s.put("error", error);
+            MainActivity.js("window.xpAudio && xpAudio(" + s + ")");
+        } catch (Exception ignored) { }
+    }
+
+    @Nullable @Override
+    public MediaSession onGetSession(MediaSession.ControllerInfo controller) { return session; }
+
+    /** Swiped away from recent apps: keep playing if something is playing, otherwise finish. */
+    @Override
+    public void onTaskRemoved(@Nullable Intent rootIntent) {
+        if (exo == null || !exo.getPlayWhenReady() || exo.getMediaItemCount() == 0) stopSelf();
+    }
+
+    @Override
+    public void onDestroy() {
+        MAIN.removeCallbacks(tick);
+        MAIN.removeCallbacks(idleStop);
+        boolean wasActive = !url.isEmpty();
+        if (session != null) { session.release(); session = null; }
+        if (exo != null) { exo.release(); exo = null; }
+        if (inst == this) inst = null;
+        if (wasActive) MainActivity.js("window.xpAudio && xpAudio({active:false})");
+        super.onDestroy();
+    }
+}

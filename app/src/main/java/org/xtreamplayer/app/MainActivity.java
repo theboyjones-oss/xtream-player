@@ -339,7 +339,10 @@ public class MainActivity extends Activity {
             JSONObject out = new JSONObject().put("ok", true);
             switch (cmd) {
                 case "info":
-                    out.put("tv", isTv()).put("sdk", Build.VERSION.SDK_INT).put("player", true).put("mpv", true).put("versionCode", versionCode());
+                    out.put("tv", isTv()).put("sdk", Build.VERSION.SDK_INT).put("player", true).put("mpv", true).put("audio", true).put("versionCode", versionCode());
+                    break;
+                case "audio":             // radio & podcasts: played by AudioService (background, Bluetooth buttons)
+                    AudioService.command(getApplicationContext(), in);
                     break;
                 case "update":            // download the newest APK and open the installer
                     Updater.start(this, in.optString("url"));

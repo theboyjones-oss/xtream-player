@@ -756,7 +756,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 1 Dec 2026 (l)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (a)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -4830,7 +4830,75 @@ const RADIO_CHIPS = [
   ['tag:jazz', 'Jazz'], ['tag:classical', 'Classical'], ['tag:country', 'Country'], ['tag:chillout', 'Chill'], ['tag:sport', 'Sport']
 ];
 const radio = { mode: null, list: [], cur: null, hls: null, host: null };
-const radioAudio = $('#radioAudio');
+/* In the Android app radio and podcasts are played by the app itself (AudioService), not the page:
+   they keep going with the screen off or the app in the background, and answer Bluetooth earphone,
+   lock-screen and notification buttons. This stands in for the <audio> element so the radio and
+   podcast code below works unchanged. */
+function makeNativeAudio(el) {
+  const a = new EventTarget();
+  let src = '', sent = '', paused = true, pos = 0, posAt = 0, dur = 0, ready = 0, playing = false, metaDone = false;
+  const fire = t => a.dispatchEvent(new Event(t));
+  Object.defineProperties(a, {
+    paused: { get: () => paused },
+    readyState: { get: () => ready },
+    duration: { get: () => dur || NaN },
+    currentTime: { get: () => pos + (playing ? (Date.now() - posAt) / 1000 : 0), set: t => { pos = Math.max(0, +t || 0); posAt = Date.now(); if (sent) nat('audio', { cmd: 'seek', t: pos }).catch(() => {}); } },
+    src: { get: () => src, set: u => { src = String(u || ''); } },
+    currentSrc: { get: () => src },
+    volume: { get: () => 1, set: v => { nat('audio', { cmd: 'volume', v: +v }).catch(() => {}); } },
+    muted: { get: () => false, set: () => {} }
+  });
+  a.meta = null; a.crossOrigin = null;
+  a.getAttribute = k => k === 'src' ? (src || null) : el.getAttribute(k);
+  a.setAttribute = (k, v) => { if (k === 'src') src = String(v); else el.setAttribute(k, v); };
+  a.removeAttribute = k => { if (k === 'src') src = ''; else el.removeAttribute(k); };
+  let stopT = 0;   // stopping waits a moment: changing station stops and starts again straight away
+  a.load = () => { if (!src && sent) { sent = ''; paused = true; playing = false; ready = 0; clearTimeout(stopT); stopT = setTimeout(() => { if (!sent) nat('audio', { cmd: 'stop' }).catch(() => {}); }, 400); } };
+  a.play = () => {
+    if (!src) return Promise.reject(new Error('no source'));
+    clearTimeout(stopT);
+    const m = a.meta || {}, fresh = src !== sent;
+    if (fresh) { sent = src; pos = 0; dur = 0; ready = 0; metaDone = false; }
+    paused = false; fire('play'); if (!playing) fire('waiting');
+    return nat('audio', { cmd: 'play', url: src, pos: fresh ? 0 : undefined, meta: Object.assign({}, m, { st: radio.cur || null }) }).then(() => {}, e => { paused = true; fire('pause'); throw e; });
+  };
+  a.pause = () => { if (paused) return; paused = true; playing = false; fire('pause'); nat('audio', { cmd: 'pause' }).catch(() => {}); };
+  // state from the app (about once a second while playing, and on every change)
+  window.xpAudio = s => {
+    if (!s) return;
+    if (s.active === false) { if (sent || radio.cur) { sent = ''; src = ''; playing = false; ready = 0; if (!paused) { paused = true; fire('pause'); } if (radio.cur) radioStop(); } return; }
+    if (s.url && s.url !== sent) {
+      if (radio.cur || !s.st) return;                    // a different stream is starting
+      radio.cur = s.st; src = sent = s.url;              // the app was reopened while the radio played on
+      if (s.st.pod) document.body.classList.add('podOn');
+    }
+    if (s.error) { playing = false; paused = true; fire('error'); return; }
+    pos = +s.pos || 0; posAt = Date.now();
+    if (s.dur && s.dur !== dur) { dur = s.dur; if (!metaDone) { metaDone = true; fire('loadedmetadata'); } }
+    const wasPaused = paused, wasPlaying = playing;
+    playing = !!s.playing; paused = !s.want; ready = s.playing ? 4 : s.buffering ? 1 : ready;
+    if (wasPaused && !paused) fire('play');
+    if (!wasPaused && paused) fire('pause');
+    if (playing && !wasPlaying) fire('playing');
+    if (!playing && !paused && s.buffering && wasPlaying) fire('waiting');
+    if (playing) fire('timeupdate');
+    if (s.ended) { paused = true; playing = false; fire('ended'); }
+    if (!wasPaused !== !paused || wasPlaying !== playing) radioBarUpdate();
+  };
+  return a;
+}
+const radioAudio = IS_APP ? makeNativeAudio($('#radioAudio')) : $('#radioAudio');
+if (IS_APP) setTimeout(() => nat('audio', { cmd: 'state' }).catch(() => {}), 1500);   // radio still playing from before?
+// earphone / notification "next" and "previous": next station (or skip ahead / back in a podcast)
+window.xpAudioSkip = d => {
+  const c = radio.cur; if (!c) return;
+  if (c.pod) { radioAudio.currentTime = Math.max(0, radioAudio.currentTime + (d > 0 ? 30 : -15)); return; }
+  const inList = radio.list.some(s => s.stationuuid === c.stationuuid);
+  const list = inList ? radio.list.filter(s => !s.pod && s.url_resolved) : radioFavs().length ? radioFavs() : getStore('radiorecent', []);
+  if (!list.length) return;
+  const i = list.findIndex(s => s.stationuuid === c.stationuuid);
+  radioPlay(list[((i < 0 ? 0 : i + d) % list.length + list.length) % list.length]);
+};
 const radioFavs = () => getStore('radiofav', []);
 const isRadioFav = id => radioFavs().some(s => s.stationuuid === id);
 const radioDefault = () => radioFavs().length ? 'fav' : 'uk';
@@ -4925,10 +4993,11 @@ function radioPlay(st, viaProxy) {
   radioStop(true);
   radio.cur = st; radio.triedProxy = !!viaProxy;
   const url = volRoute(radioAudio, viaProxy ? P(st.url_resolved) : st.url_resolved);
-  if ((st.hls || /\.m3u8($|\?)/i.test(st.url_resolved)) && window.Hls && Hls.isSupported()) {
+  if (!IS_APP && (st.hls || /\.m3u8($|\?)/i.test(st.url_resolved)) && window.Hls && Hls.isSupported()) {
     radio.hls = new Hls(); radio.hls.loadSource(volRoute(radioAudio, S.useProxy ? P(st.url_resolved) : st.url_resolved)); radio.hls.attachMedia(radioAudio);
     radio.hls.on(Hls.Events.ERROR, (ev, d) => { if (d.fatal) radioFailed(); });
   } else radioAudio.src = url;
+  radioAudio.meta = { title: st.name, artist: stationSub(st) || 'Radio', album: 'PanGaze radio', art: st.favicon || '', hls: !!(st.hls || /\.m3u8($|\?)/i.test(st.url_resolved)) };
   radioAudio.play().catch(() => {});
   const rec = [slimStation(st), ...getStore('radiorecent', []).filter(s => s.stationuuid !== st.stationuuid)].slice(0, 30);
   setStore('radiorecent', rec);
@@ -4946,7 +5015,7 @@ function radioPlay(st, viaProxy) {
 function radioFailed() {
   const st = radio.cur; if (!st) return;
   if (st.pod) { toast('This episode won\'t play right now', 3000); return radioStop(); }
-  if (!radio.triedProxy && S.useProxy) return radioPlay(st, true);
+  if (!radio.triedProxy && S.useProxy && !IS_APP) return radioPlay(st, true);   // the app's own player doesn't need the proxy
   toast(`“${st.name}” isn't available right now. Try another station.`, 4000);
   radioStop();
 }
@@ -6918,6 +6987,7 @@ function podPlay(ep, feed) {
   radioAudio.src = volRoute(radioAudio, ep.url);
   const p = getStore('podpos', {})[ep.guid];
   radioAudio.addEventListener('loadedmetadata', function f() { radioAudio.removeEventListener('loadedmetadata', f); if (p && !p.done && p.t > 10) radioAudio.currentTime = p.t; }, { once: true });
+  radioAudio.meta = { title: ep.title, artist: feed.name, album: 'Podcast', art: ep.img || feed.img || '', pod: true };
   radioAudio.play().catch(() => {});
   if ('mediaSession' in navigator) try {
     navigator.mediaSession.metadata = new MediaMetadata({ title: ep.title, artist: feed.name, album: 'Podcast', artwork: (ep.img || feed.img) ? [{ src: ep.img || feed.img, sizes: '512x512' }] : [] });
