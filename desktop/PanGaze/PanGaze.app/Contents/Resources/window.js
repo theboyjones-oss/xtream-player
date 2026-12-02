@@ -39,6 +39,14 @@ ObjC.registerSubclass({
 });
 
 function handle(m, wv) {
+  if (m.cmd === 'site' && wv) {
+    // Spotify / YouTube in this same window, with a "‹ PanGaze" bar to come back
+    const target = m.name === 'youtube' ? 'https://www.youtube.com/' : 'https://open.spotify.com/';
+    const w = wins.find(x => x.wv.isEqual(wv));
+    if (w) showBar(w, m.name === 'youtube' ? 'YouTube' : 'Spotify');
+    wv.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString($(target))));
+    return;
+  }
   if (m.cmd === 'open' && m.url) {
     if (isOurs(m.url)) makeWindow(m.url, false); else openOutside(m.url);
   } else if (m.cmd === 'copy') {
@@ -72,10 +80,52 @@ function js(wv, src) { if (wv && !wv.isNil()) wv.evaluateJavaScriptCompletionHan
 
 const bridge = $.PGBridge.alloc.init;
 
+// "‹ PanGaze" (button under the title bar, View menu, Shift-Command-H): back to PanGaze's Home in the same window
+ObjC.registerSubclass({
+  name: 'PGHome',
+  methods: {
+    'pgHome:': { types: ['void', ['id']], implementation: function (sender) {
+      try {
+        let w = null;
+        const sw = sender && !sender.isNil() && sender.respondsToSelector('window') ? sender.window : null;
+        if (sw && !sw.isNil()) w = wins.find(x => x.win.isEqual(sw));
+        if (!w) { const k = app.keyWindow; if (!k.isNil()) w = wins.find(x => x.win.isEqual(k)); }
+        if (!w) w = wins[0];
+        if (!w) return;
+        if (w.bar) w.bar.setHidden(true);
+        w.wv.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString($(START))));
+        w.win.setTitle($('PanGaze'));
+      } catch (e) { $.NSLog($('PanGaze home: ' + e)); }
+    } }
+  }
+});
+const home = $.PGHome.alloc.init;
+
+function showBar(w, name) {
+  w.win.setTitle($(name + ' · PanGaze'));
+  if (w.bar) { w.label.setStringValue($(name)); w.bar.setHidden(false); return; }
+  const H = 40;
+  const view = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, 600, H));
+  const b = $.NSButton.buttonWithTitleTargetAction($('‹  PanGaze'), home, 'pgHome:');
+  b.setBezelStyle(1);                                   // rounded push button
+  b.setFrame($.NSMakeRect(12, 6, 130, 28));
+  b.setToolTip($('Back to PanGaze (Shift-Command-H)'));
+  view.addSubview(b);
+  const label = $.NSTextField.labelWithString($(name));
+  label.setTextColor($.NSColor.secondaryLabelColor);
+  label.setFrame($.NSMakeRect(156, 11, 300, 18));
+  view.addSubview(label);
+  const acc = $.NSTitlebarAccessoryViewController.alloc.init;
+  acc.setView(view);
+  acc.setLayoutAttribute(4);                            // a strip under the title bar, never over the site
+  w.win.addTitlebarAccessoryViewController(acc);
+  w.bar = acc; w.label = label;
+}
+
 function makeWindow(url, main, key) {
   const cfg = $.WKWebViewConfiguration.alloc.init;
   cfg.setMediaTypesRequiringUserActionForPlayback(0);           // videos may start without a click
-  cfg.setApplicationNameForUserAgent($('Version/17.0 Safari/605.1.15 PanGazeMac/1'));
+  cfg.setApplicationNameForUserAgent($('Version/17.0 Safari/605.1.15 PanGazeMac/2'));   // 2: can show Spotify / YouTube in this window
   const pr = cfg.preferences;
   try { pr.setElementFullscreenEnabled(true); } catch (e) {}       // macOS 12.3+
   try { pr.setValueForKey($.NSNumber.numberWithBool(true), $('fullScreenEnabled')); } catch (e) {}
@@ -138,6 +188,10 @@ function buildMenus() {
   item(e, 'Select All', 'selectAll:', 'a');
   const v = submenu(bar, 'View');
   item(v, 'Reload', 'reload:', 'r');
+  item(v, 'Back', 'goBack:', '[');
+  item(v, 'Forward', 'goForward:', ']');
+  const hm = item(v, 'Back to PanGaze', 'pgHome:', 'h', CMD | SHIFT);
+  hm.setTarget(home);
   item(v, 'Enter Full Screen', 'toggleFullScreen:', 'f', CMD | CTRL);
   const w = submenu(bar, 'Window');
   item(w, 'Minimise', 'performMiniaturize:', 'm');

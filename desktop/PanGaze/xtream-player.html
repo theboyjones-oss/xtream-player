@@ -757,7 +757,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (k)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (l)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -4355,8 +4355,13 @@ function openSite(k) {
   if (radio.cur) radioStop();
   if (S.playing) stopPlayback();
   if (IS_APP) return void nat(k).catch(() => toast('Couldn\'t open ' + w[0]));
-  if (IS_MAC_APP) return void window.open(location.origin + '/#' + k);
-  window.open(w[1], '_blank', 'noopener');
+  if (IS_MAC_APP) {
+    // newer Mac window: the same window, with a "‹ PanGaze" bar to come back; older one: its own window
+    if (/PanGazeMac\/([2-9]|\d\d)/.test(navigator.userAgent)) return void window.webkit.messageHandlers.pg.postMessage(JSON.stringify({ cmd: 'site', name: k }));
+    toast('Run the PanGaze Mac installer again to open ' + w[0] + ' in this window', 5000);
+    return void window.open(location.origin + '/#' + k);
+  }
+  location.href = w[1];          // a browser: the same tab (the browser's Back button returns to PanGaze)
 }
 // even rows: as few rows as fit, with the tiles shared out equally (e.g. on a phone 10 = 5 + 5, 8 = 4 + 4, 7 = 4 + 3)
 function tileCols(n) {
