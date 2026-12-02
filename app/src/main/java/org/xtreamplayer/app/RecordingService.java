@@ -60,7 +60,7 @@ public class RecordingService extends Service {
     private Notification ongoing(String text) {
         return builder(this, CH_ACTIVE)
                 .setSmallIcon(android.R.drawable.presence_video_busy)
-                .setContentTitle("PanGaze")
+                .setContentTitle("Onesie")
                 .setContentText(text)
                 .setOngoing(true)
                 .setContentIntent(openApp(this))

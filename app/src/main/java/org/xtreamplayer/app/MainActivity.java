@@ -44,7 +44,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * PanGaze for Android.
+ * Onesie for Android.
  *
  * Loads the same single-file player (assets/index.html) in a WebView and answers
  * the page's "/proxy?url=..." requests natively, the same way server.py does on the Mac.
@@ -383,12 +383,12 @@ public class MainActivity extends Activity {
                     break;
                 case "savefile": {        // "Save as": the person picks where (Downloads, Drive, a USB stick …)
                     pendingSave = android.util.Base64.decode(in.optString("b64"), android.util.Base64.DEFAULT);
-                    pendingSaveName = in.optString("name", "PanGaze-settings.pangaze").replaceAll("[\\\\/:*?\"<>|]", "_");
+                    pendingSaveName = in.optString("name", "Onesie-settings.onesie").replaceAll("[\\\\/:*?\"<>|]", "_");
                     runOnUiThread(() -> {
                         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                                 .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, pendingSaveName);
                         try { startActivityForResult(i, 10); }
-                        catch (Exception e) { saveToAppFolder(); }      // no "Save as" screen (some TVs): keep it in PanGaze's folder
+                        catch (Exception e) { saveToAppFolder(); }      // no "Save as" screen (some TVs): keep it in Onesie's folder
                     });
                     break;
                 }

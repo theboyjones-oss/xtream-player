@@ -1,9 +1,12 @@
-# PanGaze for Android
+# Onesie: One App For All Of Your Media
 
-> **This repo holds both versions of PanGaze.** The Android / Google TV app is at the top level (GitHub builds `PanGaze.apk` from it on every push: [download the latest](https://github.com/theboyjones-oss/xtream-player/releases/download/latest/PanGaze.apk)). The Mac / Windows version (Firefox + `server.py`) is in [`desktop/PanGaze`](desktop/PanGaze).
+(Onesie was called PanGaze until December 2026.)
 
 
-_Everything you watch, in one place._
+> **This repo holds both versions of Onesie.** The Android / Google TV app is at the top level (GitHub builds `PanGaze.apk` from it on every push: [download the latest](https://github.com/theboyjones-oss/xtream-player/releases/download/latest/PanGaze.apk)). The Mac / Windows version (Firefox + `server.py`) is in [`desktop/PanGaze`](desktop/PanGaze).
+
+
+_One App For All Of Your Media._
 
 The same player as the Mac version, built as a real Android app. The CORS proxy is
 built into the app, so there's no server to run: install it, sign in, watch.
@@ -18,7 +21,7 @@ resume · fullscreen landscape · "Other player" hands any stream to VLC / MX Pl
 2. On the empty repo page click **"uploading an existing file"**, drag in **everything inside
    this folder** (including the hidden `.github` folder, see note below) and click **Commit changes**.
 3. Open the **Actions** tab. The "Build APK" job starts by itself (green tick in ~3–4 min).
-4. Open the repo's **Releases** (right-hand side) → **PanGaze (latest build)** →
+4. Open the repo's **Releases** (right-hand side) → **Onesie (latest build)** →
    tap **PanGaze.apk** on your phone to download it.
 
 > Mac Finder hides `.github`. Press **Cmd + Shift + .** in Finder to show it before dragging,
@@ -52,7 +55,7 @@ with the remote.
 3. In Downloader, type the address of your APK, e.g.
    `https://github.com/<your-name>/xtream-player/releases/latest/download/PanGaze.apk`
    (this works if the repo is **public**; for a private repo, use "Send Files to TV" from your phone instead).
-4. Install. The app appears in the TV's app row as **PanGaze**.
+4. Install. The app appears in the TV's app row as **Onesie**.
 
 **Remote controls in TV mode**
 - Arrows move, **OK** selects, **Back** goes back.
@@ -71,11 +74,11 @@ profiles (including kids profiles), backup/restore, series recording and M3U pla
 XMLTV guides. Everything works with a TV remote too.
 
 **Sync with your Mac:** In **Settings → Sync between devices**, enter the address your Mac's
-Terminal window shows under "On your Wi-Fi" (e.g. `192.168.1.20:8899`), and the **PanGaze code**
+Terminal window shows under "On your Wi-Fi" (e.g. `192.168.1.20:8899`), and the **Onesie code**
 shown on the Mac in Settings → Phone & TV (e.g. `ABCD-EFGH`; it's needed once per device). On a TV you
 can send both from your phone: Phone & TV → scan → **Set up TV** → "Your Mac or PC". Favourites, progress,
 reminders, profiles and the parental lock then sync between the Mac, your phone and the TV.
-Start the Mac player with "Start PanGaze.command", which allows Wi-Fi devices.
+Start the Mac player with "Start Onesie.command", which allows Wi-Fi devices.
 
 **Series recording on Android** checks the guide for new episodes when you open the app and
 while a recording is running. For fully automatic series recording, let the Mac do it.
@@ -109,7 +112,7 @@ earlier programmes; tap one to play it. On a TV remote, press **◀** while watc
 - When a recording finishes, the notification has a **Save to Google Drive** button. The
   **Recordings** tab has the same button, plus Play, Other player and Delete.
 - Files are stored on the phone in *Android/data/org.xtreamplayer.app/files/Movies/Xtream Recordings*.
-- On some phones (Samsung, Xiaomi…) set **Settings → Apps → PanGaze → Battery → Unrestricted**
+- On some phones (Samsung, Xiaomi…) set **Settings → Apps → Onesie → Battery → Unrestricted**
   so scheduled recordings aren't stopped.
 
 ## Updating the player

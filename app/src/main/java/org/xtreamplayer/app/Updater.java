@@ -15,7 +15,7 @@ import java.net.URL;
 
 /**
  * "Install update": downloads the newest PanGaze.apk from GitHub into the app's cache, then opens
- * Android's installer for it. The first time, Android asks to allow PanGaze to install apps; the
+ * Android's installer for it. The first time, Android asks to allow Onesie to install apps; the
  * install carries on when the person comes back from that screen.
  */
 final class Updater {
@@ -83,7 +83,7 @@ final class Updater {
         if (!f.isFile()) return;
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             waitingForPermission = true;
-            progress(-3);                                   // page: "Allow PanGaze to install updates, then come back"
+            progress(-3);                                   // page: "Allow Onesie to install updates, then come back"
             try {
                 a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
                 return;

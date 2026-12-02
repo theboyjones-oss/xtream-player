@@ -1,13 +1,16 @@
 #!/bin/bash
-# After PanGaze.app is copied to /Applications: set up the background server for the person
-# logged in, then open PanGaze.
-# An older PanGaze folder in Applications (from the zip) has its own PanGaze.app that opens Firefox:
-# give it the new launcher and window too, so whichever icon is in the Dock opens the PanGaze window.
-NEW=/Applications/PanGaze.app/Contents
+# After Onesie.app is copied to /Applications: set up the background server for the person
+# logged in, then open Onesie.
+# An older PanGaze folder in Applications (from the zip, before the app was renamed Onesie) has its own
+# PanGaze.app that opens Firefox: give it the new launcher and window too, so whichever icon is in the Dock works.
+NEW=/Applications/Onesie.app/Contents
+# the app used to be called PanGaze: remove the old copy so there aren't two
+[ -d /Applications/Onesie.app ] && /bin/rm -rf /Applications/PanGaze.app
 for OLD in /Applications/PanGaze/PanGaze.app /Users/*/Applications/PanGaze.app /Users/*/Desktop/PanGaze/PanGaze.app /Users/*/Downloads/PanGaze/PanGaze.app; do
   [ -d "$OLD/Contents/MacOS" ] || continue
-  /bin/cp -f "$NEW/MacOS/PanGaze" "$OLD/Contents/MacOS/PanGaze" 2>/dev/null
+  /bin/cp -f "$NEW/MacOS/Onesie" "$OLD/Contents/MacOS/PanGaze" 2>/dev/null
   /bin/cp -f "$NEW/Resources/window.js" "$OLD/Contents/Resources/window.js" 2>/dev/null
+  /bin/cp -f "$NEW/Resources/Onesie.icns" "$OLD/Contents/Resources/Onesie.icns" 2>/dev/null
   /bin/chmod 755 "$OLD/Contents/MacOS/PanGaze" 2>/dev/null
 done
 U="$(/usr/bin/stat -f%Su /dev/console)"
@@ -17,6 +20,6 @@ UIDN="$(/usr/bin/id -u "$U")"
 # Runs as you, in your login session, with a time limit so the Installer can never get stuck.
 # (Run in the foreground: macOS stops anything an install script leaves running in the background.)
 /bin/launchctl asuser "$UIDN" /usr/bin/sudo -u "$U" -H /usr/bin/perl -e 'alarm 120; exec @ARGV' /bin/bash \
-  "/Applications/PanGaze.app/Contents/Resources/install-user.sh" --open \
+  "/Applications/Onesie.app/Contents/Resources/install-user.sh" --open \
   </dev/null >>/tmp/pangaze-install.log 2>&1
 exit 0

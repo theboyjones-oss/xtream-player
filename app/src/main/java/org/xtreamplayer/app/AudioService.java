@@ -77,7 +77,7 @@ public class AudioService extends MediaLibraryService {
         super.onCreate();
         inst = this;
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent("PanGaze/1.0 (Android)")
+                .setUserAgent("Onesie/1.0 (Android)")
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15000).setReadTimeoutMs(30000);
         exo = new ExoPlayer.Builder(this)
@@ -160,9 +160,9 @@ public class AudioService extends MediaLibraryService {
                     url = u; ended = false; retries = 0; playingSince = 0;
                     meta = in.optJSONObject("meta") == null ? new JSONObject() : in.optJSONObject("meta");
                     MediaMetadata.Builder md = new MediaMetadata.Builder()
-                            .setTitle(meta.optString("title", "PanGaze"))
+                            .setTitle(meta.optString("title", "Onesie"))
                             .setArtist(meta.optString("artist", ""))
-                            .setAlbumTitle(meta.optString("album", "PanGaze"));
+                            .setAlbumTitle(meta.optString("album", "Onesie"));
                     String art = meta.optString("art", "");
                     if (art.startsWith("http")) md.setArtworkUri(Uri.parse(art));
                     MediaItem.Builder mi = new MediaItem.Builder().setUri(u).setMediaMetadata(md.build());
@@ -253,7 +253,7 @@ public class AudioService extends MediaLibraryService {
     private final class Library implements MediaLibrarySession.Callback {
         @Override
         public ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(MediaLibrarySession s, MediaSession.ControllerInfo b, LibraryParams params) {
-            return Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.folder(CarLibrary.ROOT, "PanGaze", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED), params));
+            return Futures.immediateFuture(LibraryResult.ofItem(CarLibrary.folder(CarLibrary.ROOT, "Onesie", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED), params));
         }
         @Override
         public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> onGetChildren(MediaLibrarySession s, MediaSession.ControllerInfo b,

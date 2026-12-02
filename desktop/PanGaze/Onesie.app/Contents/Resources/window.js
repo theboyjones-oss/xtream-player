@@ -1,7 +1,7 @@
-// PanGaze for Mac: its own window (Apple's WebKit, the engine Safari uses), no browser needed.
-// Run by PanGaze.app with macOS's built-in osascript, so nothing extra is installed or signed.
+// Onesie for Mac: its own window (Apple's WebKit, the engine Safari uses), no browser needed.
+// Run by Onesie.app with macOS's built-in osascript, so nothing extra is installed or signed.
 // The page talks to this window through window.webkit.messageHandlers.pg (see macAppShim in the page):
-//   open  - PanGaze pages open in another PanGaze window, everything else in the normal browser
+//   open  - Onesie pages open in another Onesie window, everything else in the normal browser
 //   save  - "Save as" box for downloads (backups)       pick - "Open" box for file choosers
 //   copy  - put text on the clipboard
 ObjC.import('Cocoa');
@@ -23,7 +23,7 @@ ObjC.registerSubclass({
   name: 'PGAppDelegate',
   methods: {
     'applicationShouldTerminateAfterLastWindowClosed:': { types: ['bool', ['id']], implementation: function () { return true; } },
-    // clicking the Dock icon: always bring PanGaze's window back into view
+    // clicking the Dock icon: always bring Onesie's window back into view
     'applicationShouldHandleReopen:hasVisibleWindows:': { types: ['bool', ['id', 'bool']], implementation: function () { showMain(); return true; } }
   }
 });
@@ -34,7 +34,7 @@ ObjC.registerSubclass({
     'userContentController:didReceiveScriptMessage:': {
       types: ['void', ['id', 'id']],
       implementation: function (ucc, msg) {
-        try { handle(JSON.parse(ObjC.unwrap(msg.body)), msg.webView); } catch (e) { $.NSLog($('PanGaze window: ' + e)); }
+        try { handle(JSON.parse(ObjC.unwrap(msg.body)), msg.webView); } catch (e) { $.NSLog($('Onesie window: ' + e)); }
       }
     }
   }
@@ -42,7 +42,7 @@ ObjC.registerSubclass({
 
 function handle(m, wv) {
   if (m.cmd === 'site' && wv) {
-    // Spotify / YouTube in this same window, with a "‹ PanGaze" bar to come back
+    // Spotify / YouTube in this same window, with a "‹ Onesie" bar to come back
     const target = m.name === 'youtube' ? 'https://www.youtube.com/' : 'https://open.spotify.com/';
     const w = wins.find(x => x.wv.isEqual(wv));
     if (w) showBar(w, m.name === 'youtube' ? 'YouTube' : 'Spotify');
@@ -57,7 +57,7 @@ function handle(m, wv) {
     pb.setStringForType($(String(m.text || '')), $('public.utf8-plain-text'));
   } else if (m.cmd === 'save' && m.b64) {
     const p = $.NSSavePanel.savePanel;
-    p.setNameFieldStringValue($(m.name || 'PanGaze download'));
+    p.setNameFieldStringValue($(m.name || 'Onesie download'));
     p.setDirectoryURL($.NSURL.fileURLWithPath($(($.NSHomeDirectory().js) + '/Downloads')));
     if (p.runModal === 1) {
       const d = $.NSData.alloc.initWithBase64EncodedStringOptions($(m.b64), 0);
@@ -74,7 +74,7 @@ function handle(m, wv) {
       js(wv, 'window.__pgFile(' + JSON.stringify(m.id) + ',' + JSON.stringify(u.lastPathComponent.js) + ',"' + d.base64EncodedStringWithOptions(0).js + '")');
     }
   } else if (m.cmd === 'title' && wv) {
-    const w = wv.window; if (!w.isNil()) w.setTitle($(m.title || 'PanGaze'));
+    const w = wv.window; if (!w.isNil()) w.setTitle($(m.title || 'Onesie'));
   }
 }
 
@@ -82,7 +82,7 @@ function js(wv, src) { if (wv && !wv.isNil()) wv.evaluateJavaScriptCompletionHan
 
 const bridge = $.PGBridge.alloc.init;
 
-// "‹ PanGaze" (button under the title bar, View menu, Shift-Command-H): back to PanGaze's Home in the same window
+// "‹ Onesie" (button under the title bar, View menu, Shift-Command-H): back to Onesie's Home in the same window
 ObjC.registerSubclass({
   name: 'PGHome',
   methods: {
@@ -96,22 +96,22 @@ ObjC.registerSubclass({
         if (!w) return;
         if (w.bar) w.bar.setHidden(true);
         w.wv.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString($(START))));
-        w.win.setTitle($('PanGaze'));
-      } catch (e) { $.NSLog($('PanGaze home: ' + e)); }
+        w.win.setTitle($('Onesie'));
+      } catch (e) { $.NSLog($('Onesie home: ' + e)); }
     } }
   }
 });
 const home = $.PGHome.alloc.init;
 
 function showBar(w, name) {
-  w.win.setTitle($(name + ' · PanGaze'));
+  w.win.setTitle($(name + ' · Onesie'));
   if (w.bar) { w.label.setStringValue($(name)); w.bar.setHidden(false); return; }
   const H = 40;
   const view = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, 600, H));
-  const b = $.NSButton.buttonWithTitleTargetAction($('‹  PanGaze'), home, 'pgHome:');
+  const b = $.NSButton.buttonWithTitleTargetAction($('‹  Onesie'), home, 'pgHome:');
   b.setBezelStyle(1);                                   // rounded push button
   b.setFrame($.NSMakeRect(12, 6, 130, 28));
-  b.setToolTip($('Back to PanGaze (Shift-Command-H)'));
+  b.setToolTip($('Back to Onesie (Shift-Command-H)'));
   view.addSubview(b);
   const label = $.NSTextField.labelWithString($(name));
   label.setTextColor($.NSColor.secondaryLabelColor);
@@ -142,7 +142,7 @@ function makeWindow(url, main, key) {
   wv.setAutoresizingMask(2 | 16);
   try { wv.setValueForKey($.NSNumber.numberWithBool(false), $('drawsBackground')); } catch (e) {}
   win.setContentView(wv);
-  win.setTitle($('PanGaze'));
+  win.setTitle($('Onesie'));
   win.setReleasedWhenClosed(false);
   win.setCollectionBehavior(1 << 7);                               // green button = full screen
   win.setBackgroundColor($.NSColor.colorWithCalibratedRedGreenBlueAlpha(0.05, 0.06, 0.09, 1));
@@ -176,7 +176,7 @@ function fitOnScreen(win, W, H) {
   } catch (e) { win.center; }
 }
 
-/** Bring the main PanGaze window into view (Dock icon, or the app starting). */
+/** Bring the main Onesie window into view (Dock icon, or the app starting). */
 function showMain() {
   try {
     const w = wins[0]; if (!w) return;
@@ -203,12 +203,12 @@ function submenu(bar, title) {
 function buildMenus() {
   const CMD = 1 << 20, SHIFT = 1 << 17, ALT = 1 << 19, CTRL = 1 << 18;
   const bar = $.NSMenu.alloc.initWithTitle($('Main'));
-  const a = submenu(bar, 'PanGaze');
-  item(a, 'Hide PanGaze', 'hide:', 'h');
+  const a = submenu(bar, 'Onesie');
+  item(a, 'Hide Onesie', 'hide:', 'h');
   item(a, 'Hide Others', 'hideOtherApplications:', 'h', CMD | ALT);
   item(a, 'Show All', 'unhideAllApplications:', '');
   a.addItem($.NSMenuItem.separatorItem);
-  item(a, 'Quit PanGaze', 'terminate:', 'q');
+  item(a, 'Quit Onesie', 'terminate:', 'q');
   const e = submenu(bar, 'Edit');
   item(e, 'Undo', 'undo:', 'z');
   item(e, 'Redo', 'redo:', 'z', CMD | SHIFT);
@@ -221,7 +221,7 @@ function buildMenus() {
   item(v, 'Reload', 'reload:', 'r');
   item(v, 'Back', 'goBack:', '[');
   item(v, 'Forward', 'goForward:', ']');
-  const hm = item(v, 'Back to PanGaze', 'pgHome:', 'h', CMD | SHIFT);
+  const hm = item(v, 'Back to Onesie', 'pgHome:', 'h', CMD | SHIFT);
   hm.setTarget(home);
   item(v, 'Enter Full Screen', 'toggleFullScreen:', 'f', CMD | CTRL);
   const w = submenu(bar, 'Window');
@@ -233,7 +233,7 @@ function buildMenus() {
 }
 
 try {
-  $.NSProcessInfo.processInfo.setProcessName($('PanGaze'));
+  $.NSProcessInfo.processInfo.setProcessName($('Onesie'));
   app.setActivationPolicy(0);                                      // a normal app: Dock icon and menu bar
   if (ICON) { const ic = $.NSImage.alloc.initWithContentsOfFile($(ICON)); if (!ic.isNil()) app.setApplicationIconImage(ic); }
   const del = $.PGAppDelegate.alloc.init;
@@ -245,9 +245,9 @@ try {
   try { wins[0].win.orderFrontRegardless; } catch (e) {}
   app.run;
 } catch (e) {
-  // couldn't make the window on this Mac: fall back to the browser so PanGaze still opens
-  console.log('PanGaze window failed, opening the browser instead: ' + e + (e && e.stack ? '\n' + e.stack : ''));
-  $.NSLog($('PanGaze window failed, opening the browser instead: ' + e));
+  // couldn't make the window on this Mac: fall back to the browser so Onesie still opens
+  console.log('Onesie window failed, opening the browser instead: ' + e + (e && e.stack ? '\n' + e.stack : ''));
+  $.NSLog($('Onesie window failed, opening the browser instead: ' + e));
   openOutside(START);
   $.exit(3);
 }

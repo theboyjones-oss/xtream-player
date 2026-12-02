@@ -23,8 +23,8 @@ import javax.crypto.spec.GCMParameterSpec;
  * Saved sign-ins (Spotify, YouTube …), kept on this device only.
  *  - Encrypted with a key held in Android's hardware-backed key store: the key can't leave the device.
  *  - Stored in the app's "no backup" folder: never copied to Google's cloud backup or to another device,
- *    and never part of PanGaze's sync between devices.
- *  - The web pages can't read it: PanGaze types the details in only when you press the 🔑 button.
+ *    and never part of Onesie's sync between devices.
+ *  - The web pages can't read it: Onesie types the details in only when you press the 🔑 button.
  */
 final class Vault {
     private static final String ALIAS = "pangaze_vault";

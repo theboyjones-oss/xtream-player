@@ -34,7 +34,7 @@ import dev.jdtech.mpv.MPVLib;
 
 /**
  * Second native player, built on mpv (libmpv + FFmpeg). It plays almost any container, codec,
- * subtitle style or HDR format. PanGaze opens it when ExoPlayer can't play something, or for
+ * subtitle style or HDR format. Onesie opens it when ExoPlayer can't play something, or for
  * everything when Settings → Player engine says so. Reports back to the page exactly like
  * PlayerActivity (progress, stop, next, zap, error).
  */

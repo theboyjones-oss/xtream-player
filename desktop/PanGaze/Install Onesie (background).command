@@ -1,7 +1,7 @@
 #!/bin/bash
-# Double-click to make PanGaze run quietly in the background on this Mac.
+# Double-click to make Onesie run quietly in the background on this Mac.
 # It starts by itself when you log in, with no Terminal window, so you can
-# just open http://localhost:8899 in your browser (or the PanGaze Dock icon).
+# just open http://localhost:8899 in your browser (or the Onesie Dock icon).
 # Run it again after downloading an update: it copies the new version and keeps your data.
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
@@ -15,7 +15,7 @@ pause() { read -n 1 -s -r -p "Press any key to close this window…"; echo; }
 ping_ok() { curl -s -m 2 "$URL/__xp_ping" 2>/dev/null | grep -q xp-proxy; }
 
 echo ""
-echo "  Installing PanGaze to run in the background…"
+echo "  Installing Onesie to run in the background…"
 echo ""
 
 # 1. Python 3 (comes with Apple's free developer tools)
@@ -31,7 +31,7 @@ fi
 launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1
 sleep 1
 if ping_ok; then
-  echo "  PanGaze is already running in another Terminal window."
+  echo "  Onesie is already running in another Terminal window."
   echo "  Close that window (or press Ctrl+C in it), then press any key here to carry on."
   pause
   if ping_ok; then echo "  It's still running. Close it and run this installer again."; pause; exit 1; fi
@@ -48,13 +48,13 @@ for f in "$SRC"/xp-*.json; do
   [ -e "$DEST/$(basename "$f")" ] || cp -f "$f" "$DEST/"
 done
 
-# 3b. The PanGaze app icon (opens PanGaze in Firefox, or your default browser) goes in Applications
-if [ -d "$SRC/PanGaze.app" ]; then
+# 3b. The Onesie app icon (opens Onesie in Firefox, or your default browser) goes in Applications
+if [ -d "$SRC/Onesie.app" ]; then
   mkdir -p "$HOME/Applications"
-  rm -rf "$HOME/Applications/PanGaze.app"
-  cp -R "$SRC/PanGaze.app" "$HOME/Applications/PanGaze.app"
-  xattr -dr com.apple.quarantine "$HOME/Applications/PanGaze.app" >/dev/null 2>&1
-  touch "$HOME/Applications/PanGaze.app"
+  rm -rf "$HOME/Applications/PanGaze.app" "$HOME/Applications/Onesie.app"   # (PanGaze was the old name)
+  cp -R "$SRC/Onesie.app" "$HOME/Applications/Onesie.app"
+  xattr -dr com.apple.quarantine "$HOME/Applications/Onesie.app" >/dev/null 2>&1
+  touch "$HOME/Applications/Onesie.app"
 fi
 
 # 4. Tell macOS to start it at login and keep it running
@@ -79,24 +79,24 @@ launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null || launchctl load -w "$P
 # 5. Wait for it to come up, then open it
 for i in $(seq 1 20); do ping_ok && break; sleep 0.5; done
 if ping_ok; then
-  echo "  ✅ Done. PanGaze is now running in the background and will start"
+  echo "  ✅ Done. Onesie is now running in the background and will start"
   echo "     by itself whenever you log in."
   echo ""
   echo "  Open it any time at:  $URL"
-  if [ -d "$HOME/Applications/PanGaze.app" ]; then
+  if [ -d "$HOME/Applications/Onesie.app" ]; then
     echo ""
-    echo "  📌 A PanGaze app is now in your Applications folder (the one in your"
-    echo "     home folder). It opens PanGaze in Firefox, or your default browser"
+    echo "  📌 A Onesie app is now in your Applications folder (the one in your"
+    echo "     home folder). It opens Onesie in Firefox, or your default browser"
     echo "     if Firefox isn't installed. A Finder window is showing it now:"
-    echo "     drag the PanGaze icon onto your Dock to keep it there."
-    open -R "$HOME/Applications/PanGaze.app" >/dev/null 2>&1
+    echo "     drag the Onesie icon onto your Dock to keep it there."
+    open -R "$HOME/Applications/Onesie.app" >/dev/null 2>&1
   fi
   echo ""
   echo "  You can close this window. To remove the background version later,"
-  echo "  double-click \"Uninstall PanGaze (background).command\"."
+  echo "  double-click \"Uninstall Onesie (background).command\"."
   open "$URL"
 else
-  echo "  ⚠️  PanGaze didn't start. The log may say why:"
+  echo "  ⚠️  Onesie didn't start. The log may say why:"
   echo "     $LOG"
   tail -n 15 "$LOG" 2>/dev/null
 fi

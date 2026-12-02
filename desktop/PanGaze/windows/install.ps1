@@ -1,13 +1,13 @@
-# Installs PanGaze to run in the background on Windows (called by "Install PanGaze on Windows (background).bat").
+# Installs Onesie to run in the background on Windows (called by "Install Onesie on Windows (background).bat").
 $ErrorActionPreference = 'Continue'
 $src  = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $dest = Join-Path $env:LOCALAPPDATA 'PanGaze'
 $url  = 'http://localhost:8899'
-function Test-PanGaze { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "$url/__xp_ping").Content -match 'xp-proxy' } catch { $false } }
+function Test-Onesie { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "$url/__xp_ping").Content -match 'xp-proxy' } catch { $false } }
 function Say($t) { Write-Host "  $t" }
 
 Write-Host ""
-Say "Installing PanGaze to run in the background..."
+Say "Installing Onesie to run in the background..."
 Write-Host ""
 
 # 1. Python 3 (the py launcher from python.org first, then python)
@@ -22,7 +22,7 @@ foreach ($try in 'py', 'python') {
   } catch {}
 }
 if (-not $pyExe) {
-  Say "PanGaze needs Python 3, which is free. Opening the download page now."
+  Say "Onesie needs Python 3, which is free. Opening the download page now."
   Say "Run the installer, tick 'Add python.exe to PATH', then run this again."
   Start-Process 'https://www.python.org/downloads/windows/'
   exit 1
@@ -35,11 +35,11 @@ Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" 
   Where-Object { $_.CommandLine -and $_.CommandLine -like "*$dest*server.py*" } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Seconds 1
-if (Test-PanGaze) {
-  Say "PanGaze is already running in another window."
+if (Test-Onesie) {
+  Say "Onesie is already running in another window."
   Say "Close that window (or press Ctrl+C in it), then press Enter here."
   [void](Read-Host)
-  if (Test-PanGaze) { Say "It's still running. Close it and run this installer again."; exit 1 }
+  if (Test-Onesie) { Say "It's still running. Close it and run this installer again."; exit 1 }
 }
 
 # 3. Copy the app; your data comes across the first time only
@@ -54,7 +54,7 @@ Get-ChildItem -Path $src -Filter 'xp-*.json' -ErrorAction SilentlyContinue | For
 }
 Get-ChildItem $dest -File | Unblock-File -ErrorAction SilentlyContinue
 
-# 4. Start with Windows (hidden), plus a PanGaze icon on the desktop and in the Start menu
+# 4. Start with Windows (hidden), plus a Onesie icon on the desktop and in the Start menu
 $ws = New-Object -ComObject WScript.Shell
 $log = Join-Path $dest 'PanGaze.log'
 function New-Link($path, $target, $arguments, $icon, $style) {
@@ -65,27 +65,27 @@ function New-Link($path, $target, $arguments, $icon, $style) {
   $l.Save()
 }
 $serverArgs = "`"$dest\server.py`" --lan --no-open --log `"$log`""
-New-Link (Join-Path ([Environment]::GetFolderPath('Startup')) 'PanGaze (background).lnk') $pythonw $serverArgs "$dest\PanGaze.ico" 7
+New-Link (Join-Path ([Environment]::GetFolderPath('Startup')) 'Onesie (background).lnk') $pythonw $serverArgs "$dest\PanGaze.ico" 7
 $openArgs = "`"$dest\open_pangaze.pyw`""
-New-Link (Join-Path ([Environment]::GetFolderPath('Desktop')) 'PanGaze.lnk') $pythonw $openArgs "$dest\PanGaze.ico" $null
-$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'PanGaze.lnk'
+New-Link (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Onesie.lnk') $pythonw $openArgs "$dest\PanGaze.ico" $null
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Onesie.lnk'
 New-Link $menu $pythonw $openArgs "$dest\PanGaze.ico" $null
 
 # 5. Start it now, wait for it, then open it
 Start-Process -FilePath $pythonw -ArgumentList $serverArgs -WorkingDirectory $dest -WindowStyle Hidden
-for ($i = 0; $i -lt 30 -and -not (Test-PanGaze); $i++) { Start-Sleep -Milliseconds 500 }
-if (Test-PanGaze) {
-  Say "Done. PanGaze is now running in the background and will start"
+for ($i = 0; $i -lt 30 -and -not (Test-Onesie); $i++) { Start-Sleep -Milliseconds 500 }
+if (Test-Onesie) {
+  Say "Done. Onesie is now running in the background and will start"
   Say "by itself whenever you sign in to Windows."
   Write-Host ""
-  Say "Open it any time with the PanGaze icon on your desktop or in the"
+  Say "Open it any time with the Onesie icon on your desktop or in the"
   Say "Start menu (it opens in Firefox, or your default browser), or at $url"
   Write-Host ""
   Say "If Windows asks whether Python may use the network, allow it on"
-  Say "Private networks so your phone and TV can reach PanGaze."
-  Say "To remove the background version, run 'Uninstall PanGaze on Windows.bat'."
+  Say "Private networks so your phone and TV can reach Onesie."
+  Say "To remove the background version, run 'Uninstall Onesie on Windows.bat'."
   Start-Process -FilePath $pythonw -ArgumentList $openArgs -WorkingDirectory $dest
 } else {
-  Say "PanGaze didn't start. The log may say why: $log"
+  Say "Onesie didn't start. The log may say why: $log"
   if (Test-Path $log) { Get-Content $log -Tail 15 }
 }

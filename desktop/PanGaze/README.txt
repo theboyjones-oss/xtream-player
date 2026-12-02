@@ -1,31 +1,31 @@
-PANGAZE: quick start (macOS)
+ONESIE: quick start (macOS)
 ============================
-Everything you watch, in one place.
+One App For All Of Your Media. (Onesie used to be called PanGaze.)
 
 EASIEST: the one-click installer
   https://github.com/theboyjones-oss/xtream-player/releases/download/latest/PanGaze-Mac-Installer.pkg
   Double-click it, then Continue > Install. First time only, if macOS won't open it:
-  System Settings > Privacy & Security > Open Anyway. PanGaze then opens in its own
+  System Settings > Privacy & Security > Open Anyway. Onesie then opens in its own
   window (no browser needed), runs in the background, starts at login and updates itself from the Home screen.
 
 
-1. Unzip this folder somewhere permanent, e.g. ~/Applications/PanGaze
-2. Double-click "Start PanGaze.command"
+1. Unzip this folder somewhere permanent, e.g. ~/Applications/Onesie
+2. Double-click "Start Onesie.command"
    - First time only: macOS may block it. Right-click it > Open > Open.
    - If asked to install developer tools (for python3), accept, then run it again.
 3. Your browser opens http://localhost:8899. Sign in with your Xtream server, username and password.
 
-NO TERMINAL WINDOW (recommended): double-click "Install PanGaze (background).command" once.
-PanGaze then runs quietly in the background and starts by itself when you log in, so you just
-open http://localhost:8899. The installer also puts a PanGaze app (with icon) in the Applications folder
-in your home folder: it opens PanGaze in its own window (no browser needed; to use Firefox
+NO TERMINAL WINDOW (recommended): double-click "Install Onesie (background).command" once.
+Onesie then runs quietly in the background and starts by itself when you log in, so you just
+open http://localhost:8899. The installer also puts a Onesie app (with icon) in the Applications folder
+in your home folder: it opens Onesie in its own window (no browser needed; to use Firefox
 instead, create an empty file named open-in-browser in ~/Library/Application Support/PanGaze). Drag it onto the Dock to keep it there.
 After downloading an update, run the installer again: it copies the new version and keeps your data.
-To go back, double-click "Uninstall PanGaze (background).command".
+To go back, double-click "Uninstall Onesie (background).command".
 
 Watch on your phone/tablet: the Terminal window shows a "On your Wi-Fi" address
 (e.g. http://192.168.1.20:8899). Open it on any device on the same Wi-Fi.
-The first time, the device asks for your PanGaze code (see "THE PANGAZE CODE" below).
+The first time, the device asks for your Onesie code (see "THE ONESIE CODE" below).
 Keep the Mac awake and the Terminal window open while watching.
 
 WHY THE SERVER?  Xtream providers don't allow browser pages to fetch from them
@@ -40,46 +40,46 @@ Terminal options (instead of the .command file):
   python3 server.py --insecure   if an https:// provider gives SSL errors
   python3 server.py --allow-host my-mac.tailnet.ts.net   also answer to this address name
 
-THE PANGAZE CODE (keeps other people and websites out)
-Each new phone, tablet, TV or browser needs your Mac's PanGaze code once (it looks like ABCD-EFGH).
+THE ONESIE CODE (keeps other people and websites out)
+Each new phone, tablet, TV or browser needs your Mac's Onesie code once (it looks like ABCD-EFGH).
 Find it on the Mac in Settings > Phone & TV (and in the Terminal window). That screen also has a
 QR code that connects a phone straight away, and a "New code" button that disconnects every other
 device. In the Android app, enter it in Settings > Sync between devices, next to the Mac's address.
-Signing in with your PanGaze account also connects a device. The code is kept in xp-lankey.json.
-PanGaze also refuses requests started by other websites, and only answers to local addresses
+Signing in with your Onesie account also connects a device. The code is kept in xp-lankey.json.
+Onesie also refuses requests started by other websites, and only answers to local addresses
 (localhost, 192.168.x.x, names ending .local). Use --allow-host for anything else, e.g. Tailscale.
 
-PANGAZE ON WINDOWS (10 or 11)
+ONESIE ON WINDOWS (10 or 11)
 =============================
 1. Install Python 3 from https://www.python.org/downloads/ . On the first installer screen,
-   tick "Add python.exe to PATH". (If you skip this, PanGaze still finds it via the "py" launcher.)
-2. Unzip this folder somewhere permanent, e.g. Documents\PanGaze. (Don't run it from inside the zip.)
-3. Double-click "Start PanGaze (Windows).bat". A black PanGaze window opens and your browser shows
+   tick "Add python.exe to PATH". (If you skip this, Onesie still finds it via the "py" launcher.)
+2. Unzip this folder somewhere permanent, e.g. Documents\Onesie. (Don't run it from inside the zip.)
+3. Double-click "Start Onesie (Windows).bat". A black Onesie window opens and your browser shows
    http://localhost:8899. Keep that window open while watching (minimise it if you like).
    - "Windows protected your PC": click More info > Run anyway (first time only).
    - Windows Firewall asks about Python: tick Private networks and Allow, so your phone and TV can connect.
 
-NO BLACK WINDOW (recommended): double-click "Install PanGaze on Windows (background).bat" once.
-PanGaze then runs hidden, starts by itself when you sign in to Windows, and gets a PanGaze icon on
+NO BLACK WINDOW (recommended): double-click "Install Onesie on Windows (background).bat" once.
+Onesie then runs hidden, starts by itself when you sign in to Windows, and gets a Onesie icon on
 your Desktop and in the Start menu. After downloading an update, run it again: your data is kept.
-To remove it: "Uninstall PanGaze on Windows.bat". A log is kept in %LOCALAPPDATA%\PanGaze\PanGaze.log.
+To remove it: "Uninstall Onesie on Windows.bat". A log is kept in %LOCALAPPDATA%\PanGaze\PanGaze.log.
 
-Sound fix on Windows: in PanGaze, Settings > Sound fix > "Download ffmpeg for me". It fetches the
+Sound fix on Windows: in Onesie, Settings > Sound fix > "Download ffmpeg for me". It fetches the
 Windows build from gyan.dev (linked from ffmpeg.org) into %LOCALAPPDATA%\PanGaze\bin.
-Open in VLC: install VLC from videolan.org and PanGaze opens it for you.
+Open in VLC: install VLC from videolan.org and Onesie opens it for you.
 Everything else (accounts, phone remote, recording, Debrid, themes) works the same as on a Mac;
 where these notes say "Mac", read "PC".
 
-PANGAZE ACCOUNT (copy everything to a new device)
-Settings > PanGaze account > Create an account (on the Mac). On another device, choose "Sign in with
-your PanGaze account" and pick what to copy: TV logins, settings, profiles/favourites/history,
+ONESIE ACCOUNT (copy everything to a new device)
+Settings > Onesie account > Create an account (on the Mac). On another device, choose "Sign in with
+your Onesie account" and pick what to copy: TV logins, settings, profiles/favourites/history,
 Debrid & Trakt, My Media. The account lives on your Mac (xp-pgaccounts.json); passwords are stored
 only as a secure hash. Changes on each signed-in device are saved to the account automatically.
 
 FILMS WITH NO SOUND (Dolby / DTS)
-Many films (especially from Debrid) use cinema sound that browsers can't play. PanGaze spots the
+Many films (especially from Debrid) use cinema sound that browsers can't play. Onesie spots the
 silence and converts the sound on your Mac as you watch. This needs ffmpeg, set up once:
-  Easiest: in PanGaze on the Mac, Settings > Sound fix > "Download ffmpeg for me" (no Terminal).
+  Easiest: in Onesie on the Mac, Settings > Sound fix > "Download ffmpeg for me" (no Terminal).
   It downloads a signed build from ffmpeg.martin-riedl.de into ~/Library/Application Support/PanGaze/bin.
   Or: brew install ffmpeg    (Homebrew: https://brew.sh)
 
@@ -114,7 +114,7 @@ NEW IN THIS VERSION
 - Profiles: the round avatar button. Each person gets their own favourites, history,
   progress, reminders and groups. "Who's watching?" appears when there's more than one.
 - Sync between devices: everything above syncs through server.py. Browsers opened from your
-  Mac sync automatically. In the Android app, enter your Mac's address and PanGaze code in Settings > Sync.
+  Mac sync automatically. In the Android app, enter your Mac's address and Onesie code in Settings > Sync.
 - Series recording: in the Guide, OK/click a programme > "Record every episode". The Mac
   checks the guide every 15 minutes and schedules new episodes on that channel.
 - M3U playlists: on the sign-in screen choose "M3U playlist". Paste the playlist URL and an
@@ -250,4 +250,4 @@ ANDROID PHONE WITHOUT THE MAC (no app build needed)
      python ~/xtream-player/server.py --no-open
 3. In Chrome open http://localhost:8899, then menu > Add to Home screen.
 Next time: open Termux, run the last command, then tap the home-screen icon.
-(The proper Android app is in PanGaze-Android.zip.)
+(The proper Android app is in Onesie-Android.zip.)

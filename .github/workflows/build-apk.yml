@@ -47,11 +47,11 @@ jobs:
       - name: Keep build as a download (Actions tab)
         uses: actions/upload-artifact@v4
         with:
-          name: PanGaze-apk
+          name: Onesie-apk
           path: PanGaze.apk
 
       - name: Zip the Mac / Windows version
-        run: (cd desktop && zip -qr -X ../PanGaze-Mac.zip PanGaze -x "*/__pycache__/*") && ls -l PanGaze-Mac.zip
+        run: rm -rf /tmp/z && mkdir -p /tmp/z && cp -R desktop/PanGaze /tmp/z/Onesie && (cd /tmp/z && zip -qr -X "$GITHUB_WORKSPACE/PanGaze-Mac.zip" Onesie -x "*/__pycache__/*") && ls -l PanGaze-Mac.zip
 
       - name: Build the one-click Mac installer (PanGaze-Mac-Installer.pkg, no Mac needed)
         run: |
@@ -60,15 +60,15 @@ jobs:
           git clone -q https://github.com/hogliux/bomutils.git /tmp/bomutils
           git -C /tmp/bomutils checkout -q c247002e2f49878bab32dd0fcf805810ae0992cb
           make -s -C /tmp/bomutils
-          APP=pkgroot/Applications/PanGaze.app
+          APP=pkgroot/Applications/Onesie.app
           mkdir -p pkgroot/Applications
-          cp -R desktop/PanGaze/PanGaze.app "$APP"
+          cp -R desktop/PanGaze/Onesie.app "$APP"
           mkdir -p "$APP/Contents/Resources/pangaze"
           for f in xtream-player.html server.py recorder.py caster.py help.html remote.html version.json README.txt; do
             cp "desktop/PanGaze/$f" "$APP/Contents/Resources/pangaze/"
           done
           cp mac/install-user.sh "$APP/Contents/Resources/"
-          chmod +x "$APP/Contents/Resources/install-user.sh" "$APP/Contents/MacOS/PanGaze" mac/scripts/postinstall
+          chmod +x "$APP/Contents/Resources/install-user.sh" "$APP/Contents/MacOS/Onesie" mac/scripts/postinstall
           python3 tools/mkpkg.py build pkgroot mac/scripts org.pangaze.installer "1.${{ github.run_number }}" PanGaze-Mac-Installer.pkg --mkbom /tmp/bomutils/build/bin/mkbom
           python3 tools/mkpkg.py check PanGaze-Mac-Installer.pkg
           python3 -c "import sys; sys.path.insert(0,'tools'); import mkpkg; open('/tmp/Bom','wb').write(mkpkg.check('PanGaze-Mac-Installer.pkg')[0]['Bom'])" >/dev/null
@@ -80,17 +80,24 @@ jobs:
           name: PanGaze-Mac-Installer
           path: PanGaze-Mac-Installer.pkg
 
+      - name: Copies under the new name, Onesie (the PanGaze names stay for older apps' updates)
+        if: github.ref == 'refs/heads/main'
+        run: cp PanGaze.apk Onesie.apk && cp PanGaze-Mac.zip Onesie-Mac.zip && cp PanGaze-Mac-Installer.pkg Onesie-Mac-Installer.pkg
+
       - name: Publish to the "latest" release (easy phone download)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: PanGaze build ${{ github.run_number }}
-          body: "PanGaze build ${{ github.run_number }}. The app checks this number to offer updates." 
+          name: Onesie build ${{ github.run_number }}
+          body: "Onesie build ${{ github.run_number }}. The app checks this number to offer updates." 
           files: |
             PanGaze.apk
             PanGaze-Mac.zip
             PanGaze-Mac-Installer.pkg
+            Onesie.apk
+            Onesie-Mac.zip
+            Onesie-Mac-Installer.pkg
           make_latest: true
 
   mac-installer:
@@ -108,18 +115,18 @@ jobs:
         run: |
           # every step has its own time limit and prints what happened, so a stall can't hide
           lim() { local t=$1; shift; perl -e 'alarm shift; exec @ARGV' "$t" "$@"; }
-          show() { echo "--- install log"; cat /tmp/pangaze-install.log 2>/dev/null; echo "--- PanGaze log"; tail -40 "$HOME/Library/Logs/PanGaze.log" 2>/dev/null; echo "--- system install log"; sudo tail -60 /var/log/install.log; }
+          show() { echo "--- install log"; cat /tmp/pangaze-install.log 2>/dev/null; echo "--- Onesie log"; tail -40 "$HOME/Library/Logs/PanGaze.log" 2>/dev/null; echo "--- system install log"; sudo tail -60 /var/log/install.log; }
           fail() { echo "FAILED: $1"; show; exit 1; }
           echo "console user: $(stat -f%Su /dev/console)"
           touch /tmp/pangaze-no-user-setup
           lim 300 sudo installer -pkg PanGaze-Mac-Installer.pkg -target / -verboseR || fail "installer"
           rm -f /tmp/pangaze-no-user-setup
-          test -x /Applications/PanGaze.app/Contents/MacOS/PanGaze || fail "app not installed"
-          test -f /Applications/PanGaze.app/Contents/Resources/pangaze/server.py || fail "files not installed"
-          lim 120 /bin/bash -x /Applications/PanGaze.app/Contents/Resources/install-user.sh --quiet || fail "per-user set-up"
+          test -x /Applications/Onesie.app/Contents/MacOS/Onesie || fail "app not installed"
+          test -f /Applications/Onesie.app/Contents/Resources/pangaze/server.py || fail "files not installed"
+          lim 120 /bin/bash -x /Applications/Onesie.app/Contents/Resources/install-user.sh --quiet || fail "per-user set-up"
           test -f "$HOME/Library/LaunchAgents/org.pangaze.server.plist" || fail "no LaunchAgent"
           test -f "$HOME/Library/Application Support/PanGaze/server.py" || fail "no app files"
           curl -s -m 5 http://localhost:8899/__xp_ping | grep -q xp-proxy || fail "server not answering"
-          echo "PanGaze is running"
+          echo "Onesie is running"
           curl -s -m 5 http://localhost:8899/update/check; echo
           show

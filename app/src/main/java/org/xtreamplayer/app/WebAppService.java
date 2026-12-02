@@ -23,7 +23,7 @@ public class WebAppService extends Service {
     static final String CH = "webapp";
     static final int NID = 4301;
     private static WebAppService inst;
-    private static String title = "PanGaze", site = "PanGaze";
+    private static String title = "Onesie", site = "Onesie";
     private static boolean playing;
     private MediaSession session;
 
@@ -114,7 +114,7 @@ public class WebAppService extends Service {
         Intent open = new Intent(this, "YouTube".equals(site) ? YouTubeActivity.class : WebAppActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         b.setSmallIcon(playing ? android.R.drawable.ic_media_play : android.R.drawable.ic_media_pause)
                 .setContentTitle(title)
-                .setContentText(site + " in PanGaze")
+                .setContentText(site + " in Onesie")
                 .setOngoing(playing)
                 .setContentIntent(PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .addAction(new Notification.Action.Builder(ic(android.R.drawable.ic_media_previous), "Previous", act("prev", 11)).build())

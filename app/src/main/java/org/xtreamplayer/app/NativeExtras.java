@@ -116,7 +116,7 @@ final class NativeExtras {
         DownloadManager dm = (DownloadManager) c.getSystemService(Context.DOWNLOAD_SERVICE);
         DownloadManager.Request r = new DownloadManager.Request(Uri.parse(in.getString("url")))
                 .setTitle(title)
-                .setDescription("PanGaze")
+                .setDescription("Onesie")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalFilesDir(c, Environment.DIRECTORY_MOVIES, name);
         r.addRequestHeader("User-Agent", MainActivity.PROVIDER_UA);

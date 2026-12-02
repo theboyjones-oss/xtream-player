@@ -1,4 +1,4 @@
-// PanGaze ad blocker for YouTube (runs in YouTube's pages before YouTube's own code, in the Android app).
+// Onesie ad blocker for YouTube (runs in YouTube's pages before YouTube's own code, in the Android app).
 // 1. Takes the adverts out of the video information YouTube sends the player, so no advert is scheduled.
 // 2. If an advert still starts, it's muted, skipped to its end and its Skip button pressed.
 // 3. Hides advert boxes on the pages (feed, search, under videos) and YouTube's "ad blockers" pop-up.

@@ -1,5 +1,5 @@
 """
-PanGaze: recorder (used by server.py).
+Onesie: recorder (used by server.py).
 
 Records live channels, scheduled programmes and catch-up programmes to disk.
 Finished recordings can be remuxed to MP4 (if ffmpeg is installed) and copied into
@@ -65,12 +65,12 @@ def google_drive_root():
     return None
 
 
-# On Windows, run ffmpeg without popping up a console window (PanGaze may be running in the background)
+# On Windows, run ffmpeg without popping up a console window (Onesie may be running in the background)
 NOWIN = {"creationflags": 0x08000000} if sys.platform.startswith("win") else {}
 
 
 def ffmpeg_home():
-    """Where PanGaze keeps its own copy of ffmpeg (downloaded from inside the app)."""
+    """Where Onesie keeps its own copy of ffmpeg (downloaded from inside the app)."""
     if sys.platform == "darwin":
         return os.path.join(os.path.expanduser("~"), "Library", "Application Support", "PanGaze", "bin")
     if sys.platform.startswith("win"):

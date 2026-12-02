@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-PanGaze: local server + streaming proxy.
+Onesie: local server + streaming proxy.
 
 Serves xtream-player.html and relays requests to your Xtream provider so the
 browser isn't blocked by CORS. Rewrites HLS playlists so every segment also
@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import recorder as recorder_mod
 try:
     import caster as caster_mod        # casting to Chromecast / Google TV / Shield (caster.py, next to this file)
-except Exception as _e:                # missing or broken: PanGaze still runs, just without casting
+except Exception as _e:                # missing or broken: Onesie still runs, just without casting
     caster_mod = None
     print("  Note: casting is off (%s). Put caster.py next to server.py to cast to a TV." % _e)
 
@@ -69,15 +69,15 @@ def proxied(u, suffix=""):
 
 # ---------------- security: pairing code, trusted devices, safe origins ----------------
 # The Mac itself (and pages it served to itself) is trusted. Any other device on the Wi-Fi needs
-# the PanGaze code once ("pairing"). Requests started by other websites are refused, so a web page
-# you happen to visit can't use PanGaze behind your back.
+# the Onesie code once ("pairing"). Requests started by other websites are refused, so a web page
+# you happen to visit can't use Onesie behind your back.
 LANKEY_FILE = os.path.join(HERE, "xp-lankey.json")
 LANKEY_LOCK = threading.Lock()
 LANKEY = None
 CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"     # no 0/O, 1/I/L: easy to read and type on a TV
 PAIR_FAILS = {}                                       # ip -> [wrong tries, locked-until]
 APP_ORIGINS = ("https://appassets.androidplatform.net",)   # the Android app's page
-# open to everyone: the page itself, help, the phone-remote page and the "is PanGaze here?" check
+# open to everyone: the page itself, help, the phone-remote page and the "is Onesie here?" check
 OPEN_PATHS = ("/", "/index.html", "/xtream-player.html", "/help.html", "/__xp_ping", "/favicon.ico", "/remote")
 
 
@@ -90,7 +90,7 @@ def fmt_code(k):
 
 
 def lan_key(reset=False):
-    """The PanGaze code (8 letters/numbers). Made on first run and kept in xp-lankey.json."""
+    """The Onesie code (8 letters/numbers). Made on first run and kept in xp-lankey.json."""
     global LANKEY
     with LANKEY_LOCK:
         if LANKEY and not reset:
@@ -146,7 +146,7 @@ def _is_private_name(name):
 
 
 def host_ok(host):
-    """Stops "DNS rebinding": another website pointing its own name at this Mac to reach PanGaze."""
+    """Stops "DNS rebinding": another website pointing its own name at this Mac to reach Onesie."""
     h = (host or "").strip().lower()
     if not h:
         return True
@@ -155,7 +155,7 @@ def host_ok(host):
 
 
 def friendly_origin(origin):
-    """Pages that may read PanGaze's answers from another address: the Android app, and PanGaze
+    """Pages that may read Onesie's answers from another address: the Android app, and Onesie
     pages on this network (they still need the code)."""
     if not origin or origin == "null":
         return False
@@ -169,7 +169,7 @@ def friendly_origin(origin):
 
 # ---------------- VPN check (the green/red dot on Home) ----------------
 # Asks the computer which network connection it would use to reach the internet. If that's a VPN
-# tunnel, streams fetched by PanGaze go through the VPN.
+# tunnel, streams fetched by Onesie go through the VPN.
 VPN_IFACE = re.compile(r"^(utun|ppp|ipsec|tun|tap|wg|tailscale|nordlynx|proton|mullvad|zt)", re.I)
 VPN_WORDS = re.compile(r"vpn|wireguard|wintun|tap-windows|openvpn|tunnel|nordlynx|proton|mullvad|express|"
                        r"surfshark|cyberghost|private internet|windscribe|anyconnect|fortinet|globalprotect|"
@@ -304,7 +304,7 @@ def update_apply():
 
 def restart_self():
     """Start the new server.py in place of this one (same arguments)."""
-    print("  Updated: restarting PanGaze…")
+    print("  Updated: restarting Onesie…")
     try:
         sys.stdout.flush()
     except Exception:
@@ -313,7 +313,7 @@ def restart_self():
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    server_version = "PanGaze/1.0"
+    server_version = "Onesie/1.0"
 
     def setup(self):
         super().setup()
@@ -327,7 +327,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             sys.stderr.write("[%s] %s\n" % (self.log_date_time_string(), fmt % args))
 
     def cors(self):
-        # only the Android app and PanGaze pages on this network may read answers from another
+        # only the Android app and Onesie pages on this network may read answers from another
         # address. Ordinary websites get no permission header, so their pages can't read anything.
         origin = self.headers.get("Origin")
         if origin and (friendly_origin(origin) or getattr(self, "key_ok", False)
@@ -349,7 +349,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return False
 
     def foreign(self):
-        """True when another website started this request (not a page PanGaze served)."""
+        """True when another website started this request (not a page Onesie served)."""
         host = (self.headers.get("Host") or "").lower()
         origin = self.headers.get("Origin")
         if origin is not None:
@@ -364,7 +364,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         k = self.headers.get("X-PanGaze-Key") or (q or {}).get("k")
         if k:
             return k
-        if not self.foreign():                  # the cookie only counts on PanGaze's own pages
+        if not self.foreign():                  # the cookie only counts on Onesie's own pages
             for part in (self.headers.get("Cookie") or "").split(";"):
                 name, _, val = part.strip().partition("=")
                 if name == "pgk":
@@ -380,7 +380,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def gate(self, path, q):
         """Runs before every request. Returns True if it may go ahead (otherwise it has answered)."""
         if not host_ok(self.headers.get("Host")):
-            self.send_text(403, "PanGaze only answers on your own network.")
+            self.send_text(403, "Onesie only answers on your own network.")
             return False
         if path in OPEN_PATHS or path == "/pair" or path.startswith("/pair/"):
             return True
@@ -396,7 +396,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_text(403, "Not allowed from another website")
             return False
         body = json.dumps({"ok": False, "error": "pair",
-                           "message": "This device needs the PanGaze code from your %s once." % host_word()}).encode()
+                           "message": "This device needs the Onesie code from your %s once." % host_word()}).encode()
         self.send_response(401)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -412,7 +412,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def cast(self, action, q):
         if CASTER is None:
             return self.send_json({"ok": False, "error": "Casting needs caster.py next to server.py on your %s. "
-                                   "Re-run Install PanGaze (background) from the new download." % host_word()}, 501)
+                                   "Re-run Install Onesie (background) from the new download." % host_word()}, 501)
         body = {}
         if self.command == "POST":
             n = int(self.headers.get("Content-Length") or 0)
@@ -428,7 +428,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             dev = CASTER.device(a.get("id"), a.get("host"))
             if action == "play":
                 if not ARGS.lan:
-                    return self.send_json({"ok": False, "error": "PanGaze needs phone & TV access for casting. "
+                    return self.send_json({"ok": False, "error": "Onesie needs phone & TV access for casting. "
                                            "Start it with the Start file, or run: python3 server.py --lan"}, 400)
                 ip = lan_ip()
                 if not ip:
@@ -441,7 +441,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     play = base + src
                 else:
                     return self.send_json({"ok": False, "error": "Nothing to cast"}, 400)
-                play += ("&" if "?" in play else "?") + "k=" + lan_key()      # the TV needs the PanGaze code
+                play += ("&" if "?" in play else "?") + "k=" + lan_key()      # the TV needs the Onesie code
                 CASTER.play(dev, play, title=a.get("title") or "", image=a.get("image") or "",
                             subtitle=a.get("sub") or "", live=bool(a.get("live")),
                             content_type=a.get("ctype") or None, start=a.get("start") or 0)
@@ -499,7 +499,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not (self.is_local() and not self.foreign()) or self.command != "POST":
                 return self.send_json({"ok": False, "error": "Do this on the %s itself" % host_word()}, 403)
             k = lan_key(reset=True)
-            print("  New PanGaze code: %s (other devices need it again)" % fmt_code(k))
+            print("  New Onesie code: %s (other devices need it again)" % fmt_code(k))
             return self.send_json({"ok": True, "code": fmt_code(k), "key": k}, cookie=k)
         return self.send_text(404, "Not found")
 
@@ -516,7 +516,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         if not host_ok(self.headers.get("Host")):
-            return self.send_text(403, "PanGaze only answers on your own network.")
+            return self.send_text(403, "Onesie only answers on your own network.")
         q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
         self.key_ok = key_matches(q.get("k"))
         self.send_response(204)
@@ -541,7 +541,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/audiofix/upload":
             return self.ffmpeg_upload()
         if parsed.path == "/update/apply":
-            if not self.is_local() or self.foreign():          # only from this Mac's own PanGaze page
+            if not self.is_local() or self.foreign():          # only from this Mac's own Onesie page
                 return self.send_json({"ok": False, "error": "Update from this computer"}, 403)
             return self.send_json(update_apply())
         if parsed.path != "/sync":
@@ -646,7 +646,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def send_json(self, obj, code=200, cookie=None):
         if not cookie:
             return self.send_text(code, json.dumps(obj), "application/json; charset=utf-8")
-        # pairing worked: remember it in this browser (sent only on PanGaze's own pages)
+        # pairing worked: remember it in this browser (sent only on Onesie's own pages)
         body = json.dumps(obj).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -733,7 +733,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send_json(out)
         return self.send_text(404, "Not found")
 
-    # ---------- PanGaze accounts: one account holds your settings, logins and history for every device ----------
+    # ---------- Onesie accounts: one account holds your settings, logins and history for every device ----------
     def account(self, action, method, q=None):
         body = {}
         if method == "POST":
@@ -748,14 +748,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body = q or {}
         trusted = self.trusted(q)
         if action == "create" and not trusted:
-            return self.send_json({"ok": False, "error": "Create your PanGaze account on your %s, or connect this device "
-                                   "with the PanGaze code first (Settings > Phone & TV on the %s)." % (host_word(), host_word())}, 403)
+            return self.send_json({"ok": False, "error": "Create your Onesie account on your %s, or connect this device "
+                                   "with the Onesie code first (Settings > Phone & TV on the %s)." % (host_word(), host_word())}, 403)
         try:
             code, out = account_action(action, body, self.client_address[0])
         except Exception as e:
             code, out = 500, {"ok": False, "error": str(e)}
         if action in ("create", "login") and code == 200:
-            # signing in with your PanGaze account also connects this device (no code to type)
+            # signing in with your Onesie account also connects this device (no code to type)
             out["pair"] = lan_key()
             return self.send_json(out, code, cookie=lan_key())
         return self.send_json(out, code)
@@ -1357,7 +1357,7 @@ def sync_rev(ent):
     return int(ent.get("rev") or 0) if ent else 0
 
 
-# ----- PanGaze accounts -----
+# ----- Onesie accounts -----
 ACCT_FILE = os.path.join(HERE, "xp-pgaccounts.json")
 ACCT_LOCK = threading.Lock()
 ACCT_FAILS = {}          # name -> [fail count, locked-until]
@@ -1589,7 +1589,7 @@ def ffmpeg_url():
 
 
 def ffmpeg_place(path):
-    """Take a downloaded ffmpeg (the .zip or the program itself), put it where PanGaze looks, and check it runs."""
+    """Take a downloaded ffmpeg (the .zip or the program itself), put it where Onesie looks, and check it runs."""
     import zipfile
     dest_dir = recorder_mod.ffmpeg_home()
     os.makedirs(dest_dir, exist_ok=True)
@@ -1632,7 +1632,7 @@ def afx_download():
         url = ffmpeg_url()
         fd, tmp = tempfile.mkstemp(suffix=".zip")
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "PanGaze/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "Onesie/1.0"})
             with urllib.request.urlopen(req, timeout=60, context=SSL_CTX if url.startswith("https") else None) as resp, os.fdopen(fd, "wb") as out:
                 total = int(resp.headers.get("Content-Length") or 0)
                 got = 0
@@ -1715,7 +1715,7 @@ def save_media(roots):
 
 
 def firewall_state():
-    """macOS only: is the firewall on, and is it keeping other devices out of PanGaze?"""
+    """macOS only: is the firewall on, and is it keeping other devices out of Onesie?"""
     if sys.platform != "darwin":
         return None
     fw = "/usr/libexec/ApplicationFirewall/socketfilterfw"
@@ -1751,7 +1751,7 @@ def lan_ip():
 
 def main():
     global ARGS, SSL_CTX
-    p = argparse.ArgumentParser(description="PanGaze local server")
+    p = argparse.ArgumentParser(description="Onesie local server")
     p.add_argument("--port", type=int, default=8899)
     p.add_argument("--lan", action="store_true", help="listen on your local network (phones, tablets, TVs)")
     p.add_argument("--ua", default="VLC/3.0.20 LibVLC/3.0.20", help="User-Agent sent to the provider")
@@ -1787,14 +1787,14 @@ def main():
         sys.exit(1)
 
     local = "http://localhost:%d" % ARGS.port
-    print("\n  PanGaze is running")
+    print("\n  Onesie is running")
     print("  On this %s:%s%s" % ("Mac" if sys.platform == "darwin" else "PC", "   " if sys.platform == "darwin" else "    ", local))
     if ARGS.lan:
         ip = lan_ip()
         if ip:
             print("  On your Wi-Fi: http://%s:%d   (phones, tablets, smart TVs)" % (ip, ARGS.port))
             print("  First time on a phone/TV: http://%s:%d/#pair=%s" % (ip, ARGS.port, fmt_code(lan_key())))
-        print("  PanGaze code:  %s   (new phones, tablets and TVs ask for it once)" % fmt_code(lan_key()))
+        print("  Onesie code:  %s   (new phones, tablets and TVs ask for it once)" % fmt_code(lan_key()))
     st = REC.status()
     print("  Recordings:    %s" % st["dir"])
     if st["drive"]["available"]:

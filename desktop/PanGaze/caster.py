@@ -1,12 +1,12 @@
 """
-PanGaze caster: sends video from the Mac/PC to a Chromecast, Google TV or Nvidia Shield.
+Onesie caster: sends video from the Mac/PC to a Chromecast, Google TV or Nvidia Shield.
 
 Browsers like Firefox can't cast, so server.py does it instead, speaking the Cast protocol
 directly (Python standard library only):
   - finds Cast devices on the network with mDNS (_googlecast._tcp.local)
   - opens a TLS connection to the device on port 8009
   - starts Google's Default Media Receiver and tells it which address to play
-The device then fetches the video from PanGaze on this computer (through /proxy), so the
+The device then fetches the video from Onesie on this computer (through /proxy), so the
 provider is only ever talking to this computer.
 """
 import json
@@ -320,7 +320,7 @@ class Caster:
     def play(self, dev, url, title="", image="", subtitle="", live=False, content_type=None, start=0):
         content_type = content_type or ("application/x-mpegURL" if ".m3u8" in url.split("?")[0].lower() or "m3u8" in url.lower() else "video/mp4")
         media = {"contentId": url, "contentType": content_type, "streamType": "LIVE" if live else "BUFFERED",
-                 "metadata": {"metadataType": 0, "title": title or "PanGaze", "subtitle": subtitle or ""}}
+                 "metadata": {"metadataType": 0, "title": title or "Onesie", "subtitle": subtitle or ""}}
         if image:
             media["metadata"]["images"] = [{"url": image}]
         c = CastConn(dev["host"], dev.get("port") or 8009)

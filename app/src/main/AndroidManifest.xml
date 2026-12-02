@@ -14,7 +14,7 @@
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
     <!-- downloads for watching offline -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- "Install update" in PanGaze: hands the downloaded APK to Android's installer -->
+    <!-- "Install update" in Onesie: hands the downloaded APK to Android's installer -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- lets the app see whether Google Drive is installed (for "Save to Google Drive") -->
@@ -34,7 +34,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:label="PanGaze"
+        android:label="Onesie"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
@@ -62,7 +62,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="xtreamplayer" android:host="resume" />
             </intent-filter>
-            <!-- "Search for … on PanGaze" (Google Assistant / system search) -->
+            <!-- "Search for … on Onesie" (Google Assistant / system search) -->
             <intent-filter>
                 <action android:name="android.intent.action.SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -119,7 +119,7 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
-        <!-- Android Auto: PanGaze shows up as a media (sound) app in the car -->
+        <!-- Android Auto: Onesie shows up as a media (sound) app in the car -->
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

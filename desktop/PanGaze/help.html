@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PanGaze — Help</title>
+<title>Onesie — Help</title>
 <style>
 :root{--bg:#0e1116;--panel:#151a21;--panel2:#1c232c;--line:#28303b;--text:#e6edf3;--muted:#8b96a3;--accent:#3b82f6}
 *{box-sizing:border-box}
@@ -30,7 +30,8 @@ th{background:var(--panel2)}
 </head>
 <body>
 <main class="wrap">
-<h1>PanGaze — Help</h1>
+<h1>Onesie — Help</h1>
+<p style="margin-top:-6px;opacity:.8"><b>One App For All Of Your Media.</b> (Onesie used to be called PanGaze: same app, new name. Your logins, settings and favourites are all still there.)</p>
 <p class="lead">Everything the player can do, and how to use it on a Mac, an Android phone and a Google TV.</p>
 
 <ol class="toc">
@@ -61,29 +62,29 @@ th{background:var(--panel2)}
 <h2>Getting started</h2>
 <h3>On a Mac: the one-click installer (easiest)</h3>
 <ol>
-  <li>Download <a href="https://github.com/theboyjones-oss/xtream-player/releases/download/latest/PanGaze-Mac-Installer.pkg">PanGaze-Mac-Installer.pkg</a> and double-click it. Click <b>Continue</b> and <b>Install</b> (your Mac password is needed to put PanGaze in Applications).</li>
+  <li>Download <a href="https://github.com/theboyjones-oss/xtream-player/releases/download/latest/PanGaze-Mac-Installer.pkg">PanGaze-Mac-Installer.pkg</a> and double-click it. Click <b>Continue</b> and <b>Install</b> (your Mac password is needed to put Onesie in Applications).</li>
   <li>The first time only, macOS may say it can't check the installer for malicious software, because it isn't signed by Apple. Click <b>Done</b>, open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b> next to PanGaze-Mac-Installer.pkg, then <b>Open</b>.</li>
-  <li>When it finishes, PanGaze opens in its own window, no browser needed. It now runs quietly in the background, starts by itself when you log in, and updates itself from the Home screen. Open it any time from the <b>PanGaze</b> app in Applications (drag it to your Dock).</li>
-  <li>The PanGaze window works like any Mac app: the green button (or <b>Control-Command-F</b>) makes it full screen, <b>Command-R</b> reloads, <b>Command-Q</b> quits (PanGaze keeps running in the background for your phone and TV). Links to other websites open in your normal browser.</li>
-  <li>Logins and settings in the window are separate from Firefox's. If yours don't appear, in Firefox use <b>Settings → ⬇ Export backup</b>, then in the PanGaze window <b>Settings → ⬆ Restore backup</b> and choose that file.</li>
-  <li>Prefer Firefox? Create an empty file named <b>open-in-browser</b> in your home folder's <b>Library/Application Support/PanGaze</b> folder, and the PanGaze app opens Firefox instead (or your normal browser).</li>
-  <li>If your Mac asks to install Apple's developer tools (they include Python, which PanGaze needs), click Install, then open PanGaze from Applications to finish.</li>
+  <li>When it finishes, Onesie opens in its own window, no browser needed. It now runs quietly in the background, starts by itself when you log in, and updates itself from the Home screen. Open it any time from the <b>Onesie</b> app in Applications (drag it to your Dock).</li>
+  <li>The Onesie window works like any Mac app: the green button (or <b>Control-Command-F</b>) makes it full screen, <b>Command-R</b> reloads, <b>Command-Q</b> quits (Onesie keeps running in the background for your phone and TV). Links to other websites open in your normal browser.</li>
+  <li>Logins and settings in the window are separate from Firefox's. If yours don't appear, in Firefox use <b>Settings → ⬇ Export backup</b>, then in the Onesie window <b>Settings → ⬆ Restore backup</b> and choose that file.</li>
+  <li>Prefer Firefox? Create an empty file named <b>open-in-browser</b> in your home folder's <b>Library/Application Support/PanGaze</b> folder, and the Onesie app opens Firefox instead (or your normal browser).</li>
+  <li>If your Mac asks to install Apple's developer tools (they include Python, which Onesie needs), click Install, then open Onesie from Applications to finish.</li>
 </ol>
 <h3>On a Mac: from the zip folder</h3>
 <ol>
-  <li>Unzip <b>PanGaze.zip</b> and keep the folder somewhere permanent, such as Documents.</li>
-  <li>Double-click <b>Start PanGaze.command</b>. The first time, macOS may say it's from an unidentified developer: right-click the file, choose <b>Open</b>, then <b>Open</b> again.</li>
+  <li>Unzip <b>Onesie.zip</b> and keep the folder somewhere permanent, such as Documents.</li>
+  <li>Double-click <b>Start Onesie.command</b>. The first time, macOS may say it's from an unidentified developer: right-click the file, choose <b>Open</b>, then <b>Open</b> again.</li>
   <li>The player opens in your web browser. Leave the small Terminal window open while you watch — it runs the helper that makes streams start quickly, records, and lets your phone and TV talk to the Mac.</li>
 </ol>
-<div class="tip"><b>No Terminal window:</b> double-click <b>Install PanGaze (background).command</b> once instead. PanGaze then runs quietly in the background and starts by itself whenever you log in, so you just open <b>localhost:8899</b> in your browser. It also puts a <b>PanGaze</b> app with its own icon in your Applications folder, which opens PanGaze in Firefox (or your default browser). Drag it onto the Dock to keep it there. After an update, run the installer again: it keeps your data. <b>Uninstall PanGaze (background).command</b> undoes it.</div>
+<div class="tip"><b>No Terminal window:</b> double-click <b>Install Onesie (background).command</b> once instead. Onesie then runs quietly in the background and starts by itself whenever you log in, so you just open <b>localhost:8899</b> in your browser. It also puts a <b>Onesie</b> app with its own icon in your Applications folder, which opens Onesie in Firefox (or your default browser). Drag it onto the Dock to keep it there. After an update, run the installer again: it keeps your data. <b>Uninstall Onesie (background).command</b> undoes it.</div>
 <div class="tip">Casting to a Chromecast, Google TV or Nvidia Shield works from any browser on the Mac, Firefox included, because the Mac does the casting.</div>
 <h3>On a Windows PC</h3>
 <ol>
   <li>Install <b>Python 3</b> from <b>python.org/downloads</b>. On the first screen of the installer, tick <b>Add python.exe to PATH</b>.</li>
-  <li>Unzip <b>PanGaze.zip</b> somewhere permanent, such as Documents.</li>
-  <li>Double-click <b>Start PanGaze (Windows).bat</b>. If Windows says it protected your PC, click <b>More info</b> then <b>Run anyway</b>. If the firewall asks about Python, allow it on <b>Private networks</b> so your phone and TV can connect. Keep the PanGaze window open while you watch.</li>
+  <li>Unzip <b>Onesie.zip</b> somewhere permanent, such as Documents.</li>
+  <li>Double-click <b>Start Onesie (Windows).bat</b>. If Windows says it protected your PC, click <b>More info</b> then <b>Run anyway</b>. If the firewall asks about Python, allow it on <b>Private networks</b> so your phone and TV can connect. Keep the Onesie window open while you watch.</li>
 </ol>
-<div class="tip"><b>No black window:</b> double-click <b>Install PanGaze on Windows (background).bat</b> once instead. PanGaze then runs hidden, starts by itself when you sign in, and gets a <b>PanGaze</b> icon on your Desktop and in the Start menu. Run it again after an update; <b>Uninstall PanGaze on Windows.bat</b> removes it. For films with no sound, use Settings › <b>Sound fix</b> › <b>Download ffmpeg for me</b>.</div>
+<div class="tip"><b>No black window:</b> double-click <b>Install Onesie on Windows (background).bat</b> once instead. Onesie then runs hidden, starts by itself when you sign in, and gets a <b>Onesie</b> icon on your Desktop and in the Start menu. Run it again after an update; <b>Uninstall Onesie on Windows.bat</b> removes it. For films with no sound, use Settings › <b>Sound fix</b> › <b>Download ffmpeg for me</b>.</div>
 <h3>On an Android phone or Google TV</h3>
 <ol>
   <li>Get the APK (the app file) — for example from your GitHub repository's <b>Releases</b> page.</li>
@@ -103,7 +104,7 @@ th{background:var(--panel2)}
 <p>The bar along the top has a tab for each part of the player:</p>
 <table>
   <tr><th>Tab</th><th>What it's for</th></tr>
-  <tr><td>Home</td><td>Big tiles for each section, “Pick up where you left off”, your channels with what's on now, “On now for you”, Trakt “Up next”, trending films, radio favourites, reminders and recordings. Top right: the clock and the <b>VPN dot</b>, green <b>VPN ✓</b> when your connection goes through a VPN, red <b>VPN ✗</b> when it doesn't. In the Android app it checks the phone or TV itself; in a browser it checks the Mac or PC running PanGaze, since that's where streams come from. A VPN set up on your router can't be seen.</td></tr>
+  <tr><td>Home</td><td>Big tiles for each section, “Pick up where you left off”, your channels with what's on now, “On now for you”, Trakt “Up next”, trending films, radio favourites, reminders and recordings. Top right: the clock and the <b>VPN dot</b>, green <b>VPN ✓</b> when your connection goes through a VPN, red <b>VPN ✗</b> when it doesn't. In the Android app it checks the phone or TV itself; in a browser it checks the Mac or PC running Onesie, since that's where streams come from. A VPN set up on your router can't be seen.</td></tr>
   <tr><td>Live TV</td><td>Channels by category, with the player, now/next and the day's schedule.</td></tr>
   <tr><td>Guide</td><td>A grid TV guide for every channel.</td></tr>
   <tr><td>Movies / Series</td><td>Your provider's films and box sets.</td></tr>
@@ -174,7 +175,7 @@ th{background:var(--panel2)}
 <p>If you leave the player while something is playing, it keeps going in a <b>mini player</b> in the corner.</p>
 <h3>The app player (Android and Google TV)</h3>
 <p>In the Android app, films, series, Debrid, recordings and My Media play in Google's own video player (ExoPlayer). It plays MKV files, 4K, HDR and Dolby Vision, and sends Dolby and DTS surround sound to your TV or soundbar. Use the remote's arrows to see the controls, including a ⚙ menu for soundtrack and subtitles. <kbd>←</kbd>/<kbd>→</kbd> jump back 10 seconds or forward 30.</p>
-<p>If your TV or soundbar can't handle a film's surround sound itself, the app now decodes Dolby, DTS and TrueHD sound on its own, so you always hear something. If ExoPlayer can't play a file at all, PanGaze switches to a second player, <b>MPV</b>, and carries on from the same spot. MPV plays almost any format, including styled anime subtitles and unusual codecs. Its controls are ⏪ 10s, ⏯, 30s ⏩, <b>Audio</b> and <b>Subtitles</b> (press OK or an arrow to show them). To use MPV for everything, or never, go to Settings → <b>App player engine</b>.</p>
+<p>If your TV or soundbar can't handle a film's surround sound itself, the app now decodes Dolby, DTS and TrueHD sound on its own, so you always hear something. If ExoPlayer can't play a file at all, Onesie switches to a second player, <b>MPV</b>, and carries on from the same spot. MPV plays almost any format, including styled anime subtitles and unusual codecs. Its controls are ⏪ 10s, ⏯, 30s ⏩, <b>Audio</b> and <b>Subtitles</b> (press OK or an arrow to show them). To use MPV for everything, or never, go to Settings → <b>App player engine</b>.</p>
 <p>Settings → <b>Video player</b> lets you use it for live TV as well, or go back to the web player.</p>
 </section>
 
@@ -249,7 +250,7 @@ th{background:var(--panel2)}
 <ul>
   <li>Browse Home, Movies (with genres) or Series, or search. Choose a title for details, cast, the trailer and episodes.</li>
   <li><b>▶ Play</b> starts the best instant source automatically (you can turn this off). <b>☰ Sources</b> lists them all, with quality, HDR, size and sound format.</li>
-  <li><b>🔊 Plays in Firefox</b> (Mac and PC only) lists just the sources that will play <b>with sound</b> in Firefox: AAC, Opus, Vorbis, FLAC or MP3 sound, in MP4 or MKV, without HDR or Dolby Vision. Sources with Dolby (DD, DD+, Atmos) or DTS sound play silently in Firefox unless the Sound fix is on, so they're left out, and so are ones that don't say what sound they use. PanGaze remembers this tab for next time.</li>
+  <li><b>🔊 Plays in Firefox</b> (Mac and PC only) lists just the sources that will play <b>with sound</b> in Firefox: AAC, Opus, Vorbis, FLAC or MP3 sound, in MP4 or MKV, without HDR or Dolby Vision. Sources with Dolby (DD, DD+, Atmos) or DTS sound play silently in Firefox unless the Sound fix is on, so they're left out, and so are ones that don't say what sound they use. Onesie remembers this tab for next time.</li>
   <li><b>⚡ Instant</b> means it's ready to stream now. <b>⏳ Not cached</b> means your service needs to download it first; it's added to your downloads there, so you can try again later.</li>
   <li><b>↗</b> opens a source in VLC or another player.</li>
   <li><b>＋ Library</b> saves a title. Your <b>Trakt watchlist</b> and <b>Up next</b> appear here when Trakt is connected.</li>
@@ -296,13 +297,13 @@ th{background:var(--panel2)}
   <li><b>Remote</b> has arrows, OK, Back, Home and play controls. <b>Type</b> sends text to the TV's search. <b>Set up TV</b> sends your provider login, debrid key and addons.</li>
 </ol>
 <p>The phone must be on the same Wi-Fi. On a Mac, start the player with the Start file so phones can reach it.</p>
-<h3 id="code">The PanGaze code (connecting a new device to your Mac)</h3>
-<p>So that nobody else on your Wi-Fi (and no website you visit) can use PanGaze on your Mac, each new phone, tablet, TV or browser needs your Mac's <b>PanGaze code</b> once. It looks like <code>ABCD-EFGH</code>.</p>
+<h3 id="code">The Onesie code (connecting a new device to your Mac)</h3>
+<p>So that nobody else on your Wi-Fi (and no website you visit) can use Onesie on your Mac, each new phone, tablet, TV or browser needs your Mac's <b>Onesie code</b> once. It looks like <code>ABCD-EFGH</code>.</p>
 <ul>
   <li><b>Where to find it:</b> on the Mac, Settings → <b>📱 Phone &amp; TV</b>. It's also shown in the Terminal window if you use the Start file.</li>
   <li><b>Phone or tablet browser:</b> type it when asked, or scan the second QR code on the Mac's Phone &amp; TV screen, which connects the phone straight away.</li>
   <li><b>Android app / Google TV:</b> Settings → Sync between devices: enter the Mac's address and the code. On a TV you can send both from your phone instead: <b>Set up TV</b> → “Your Mac or PC”.</li>
-  <li>Signing in with your <b>PanGaze account</b> also connects the device, with no code to type.</li>
+  <li>Signing in with your <b>Onesie account</b> also connects the device, with no code to type.</li>
   <li><b>New code</b> on the Mac's Phone &amp; TV screen disconnects every other device until it gets the new code.</li>
 </ul>
 <h3>Play on TV</h3>
@@ -314,7 +315,7 @@ th{background:var(--panel2)}
   <li><b>Change channel</b> on the Mac and the TV follows. Without “Keep playing here too”, the Mac becomes a remote: picking a channel plays it on the TV only.</li>
   <li>The <b>📡 bar</b> at the bottom left pauses or stops the TV. Stopping on the Mac doesn't stop the TV.</li>
   <li>Live channels are sent in HLS (.m3u8) format, which Chromecasts need; most providers support it. Films and catch-up cast too, but they use your line on their own.</li>
-  <li>PanGaze must have been started with the Start file or the background installer (phone &amp; TV access). If no TV is found, check it's on and on the same Wi-Fi.</li>
+  <li>Onesie must have been started with the Start file or the background installer (phone &amp; TV access). If no TV is found, check it's on and on the same Wi-Fi.</li>
 </ul>
 <p>In the Android app, 📡 Cast still uses Android's own casting.</p>
 </section>
@@ -324,7 +325,7 @@ th{background:var(--panel2)}
 <p>Trakt keeps a record of what you've watched across all your apps and devices.</p>
 <ol>
   <li>On your phone or computer, sign in at <b>trakt.tv</b> and open <b>trakt.tv/oauth/applications/new</b>.</li>
-  <li>Name it <b>PanGaze</b>, set Redirect URI to <code>urn:ietf:wg:oauth:2.0:oob</code>, and save.</li>
+  <li>Name it <b>Onesie</b>, set Redirect URI to <code>urn:ietf:wg:oauth:2.0:oob</code>, and save.</li>
   <li>In the player: Settings → <b>✓ Trakt</b>. Paste the <b>Client ID</b> and <b>Client Secret</b>, press <b>Connect</b>, and enter the code it shows at <b>trakt.tv/activate</b>.</li>
 </ol>
 <p>After that, films and episodes you watch are marked as watched on Trakt, and your watchlist and “Up next” appear on Home and Debrid.</p>
@@ -333,29 +334,29 @@ th{background:var(--panel2)}
 </section>
 
 <section id="sync">
-<h2>Your PanGaze account, sync and backups</h2>
-<h3>PanGaze account</h3>
+<h2>Your Onesie account, sync and backups</h2>
+<h3>Onesie account</h3>
 <ul>
   <li>One account for all your devices. It's kept on your Mac, so nothing goes to an outside company.</li>
-  <li><b>Create it</b> on the Mac: Settings → <b>PanGaze account</b> → <b>Create an account</b>. Choose a name and password. Everything on the Mac is saved to it straight away.</li>
-  <li><b>On a new device</b>, choose <b>👤 Sign in with your PanGaze account</b> on the welcome screen (or in Settings). On the phone or TV app, also enter your Mac's address, shown on the Mac under Settings → PanGaze account.</li>
+  <li><b>Create it</b> on the Mac: Settings → <b>Onesie account</b> → <b>Create an account</b>. Choose a name and password. Everything on the Mac is saved to it straight away.</li>
+  <li><b>On a new device</b>, choose <b>👤 Sign in with your Onesie account</b> on the welcome screen (or in Settings). On the phone or TV app, also enter your Mac's address, shown on the Mac under Settings → Onesie account.</li>
   <li>You then choose what to copy: <b>TV provider logins</b>, <b>settings &amp; look</b>, <b>profiles, favourites &amp; history</b>, <b>Debrid &amp; Trakt</b> and <b>My Media</b>. Choose <b>Not now</b> to copy nothing.</li>
   <li>While signed in, changes you make on each device are saved to the account automatically (you can turn this off). To bring a device up to date later, use <b>Copy from my account…</b> in Settings.</li>
   <li>Each device keeps its own TV mode and connection settings. Devices need to be on the same Wi-Fi as the Mac to sign in or copy.</li>
 </ul>
 <h3>Everyday sync</h3>
 <ul>
-  <li><b>Sync</b> keeps favourites, Continue watching, reminders, profiles, debrid settings and more the same on all your devices. Turn it on in Settings → Sync. On your phone and TV, enter your <b>Mac's address</b> (shown as “On your Wi-Fi” in the Mac's Terminal window, such as <code>192.168.1.20:8899</code>) and its <a href="#code">PanGaze code</a>. The Mac must be on with the player running.</li>
+  <li><b>Sync</b> keeps favourites, Continue watching, reminders, profiles, debrid settings and more the same on all your devices. Turn it on in Settings → Sync. On your phone and TV, enter your <b>Mac's address</b> (shown as “On your Wi-Fi” in the Mac's Terminal window, such as <code>192.168.1.20:8899</code>) and its <a href="#code">Onesie code</a>. The Mac must be on with the player running.</li>
   <li><b>⬇ Export backup</b> saves your settings, favourites and lists to a file; <b>⬆ Restore backup</b> brings them back, on any device.</li>
 </ul>
-<div class="tip"><b>TV or phone can't find your account?</b> On the TV, press <b>🔎 Find it</b> next to the address and PanGaze looks for your computer on the Wi-Fi by itself (it also does this when the saved address stops working). Still nothing? On the Mac, open Settings › <b>PanGaze account</b>: it warns you if the Mac's firewall is keeping other devices out, and tells you how to let PanGaze in.</div>
+<div class="tip"><b>TV or phone can't find your account?</b> On the TV, press <b>🔎 Find it</b> next to the address and Onesie looks for your computer on the Wi-Fi by itself (it also does this when the saved address stops working). Still nothing? On the Mac, open Settings › <b>Onesie account</b>: it warns you if the Mac's firewall is keeping other devices out, and tells you how to let Onesie in.</div>
 <h3 id="vpnsync">Sync with NordVPN switched on</h3>
 <p>A VPN can hide your home network, so your phone and TV can't reach the Mac. Sync and casting to the Shield both stop. You can keep NordVPN on everywhere if you change one setting on each device:</p>
 <ul>
   <li><b>Mac:</b> NordVPN → profile icon (top right) → Settings → General → turn <b>off</b> “Stay invisible on a local network”.</li>
-  <li><b>Android phone and Google TV / Shield:</b> NordVPN → Settings → <b>Local network discovery</b> → turn it <b>on</b>. Or add PanGaze to <b>Split tunneling</b> so it skips the VPN.</li>
+  <li><b>Android phone and Google TV / Shield:</b> NordVPN → Settings → <b>Local network discovery</b> → turn it <b>on</b>. Or add Onesie to <b>Split tunneling</b> so it skips the VPN.</li>
 </ul>
-<div class="tip">If PanGaze can't reach your Mac, these steps are listed under Settings → Sync between devices. Your internet traffic, including IPTV, still goes through the VPN.</div>
+<div class="tip">If Onesie can't reach your Mac, these steps are listed under Settings → Sync between devices. Your internet traffic, including IPTV, still goes through the VPN.</div>
 </section>
 
 <section id="backup">
@@ -384,31 +385,31 @@ th{background:var(--panel2)}
 </table>
 <h3>Themes</h3>
 <ul>
-  <li>Settings → <b>Theme</b> changes the whole colour scheme without changing the layout: <b>PanGaze (original)</b>, <b>Cinema</b> (warm black &amp; gold), <b>Ocean</b> (deep navy &amp; aqua), <b>Forest</b> (dark green &amp; emerald) or <b>Velvet</b> (plum &amp; rose).</li>
+  <li>Settings → <b>Theme</b> changes the whole colour scheme without changing the layout: <b>Onesie (original)</b>, <b>Cinema</b> (warm black &amp; gold), <b>Ocean</b> (deep navy &amp; aqua), <b>Forest</b> (dark green &amp; emerald) or <b>Velvet</b> (plum &amp; rose).</li>
   <li>You see each one straight away as you pick it; it's only kept when you press <b>Save</b>. <b>Accent colour</b> lets you swap just the highlight colour, and <b>Background → Black</b> works with every theme.</li>
 </ul>
 <h3>Full screen</h3>
-<ul><li>In Firefox, PanGaze switches to full screen the moment you first click or press a key (browsers don't allow it before that). The small round button in the bottom-right corner leaves full screen, and brings it back. Change this in Settings → <b>Full screen when PanGaze opens</b>: In Firefox, In every browser, or Never. <b>F</b> still makes the video fill the screen.</li></ul>
+<ul><li>In Firefox, Onesie switches to full screen the moment you first click or press a key (browsers don't allow it before that). The small round button in the bottom-right corner leaves full screen, and brings it back. Change this in Settings → <b>Full screen when Onesie opens</b>: In Firefox, In every browser, or Never. <b>F</b> still makes the video fill the screen.</li></ul>
 </section>
 
 <section id="trouble">
 <h2>Troubleshooting</h2>
-<h3>Keeping PanGaze up to date</h3>
-<p>When a new version is ready, a card appears at the top of Home a few seconds after PanGaze opens.</p>
+<h3>Keeping Onesie up to date</h3>
+<p>When a new version is ready, a card appears at the top of Home a few seconds after Onesie opens.</p>
 <ul>
-  <li><b>Phone, Google TV and Shield:</b> press <b>Install update</b>. PanGaze downloads the new version and opens Android's installer; your settings stay. The first time, Android asks you to allow PanGaze to install apps: switch it on, press Back, and the install carries on.</li>
-  <li><b>Mac:</b> press <b>Update now</b>. PanGaze updates its own files, restarts in a few seconds and reloads the page. Each file is checked before anything is changed.</li>
+  <li><b>Phone, Google TV and Shield:</b> press <b>Install update</b>. Onesie downloads the new version and opens Android's installer; your settings stay. The first time, Android asks you to allow Onesie to install apps: switch it on, press Back, and the install carries on.</li>
+  <li><b>Mac:</b> press <b>Update now</b>. Onesie updates its own files, restarts in a few seconds and reloads the page. Each file is checked before anything is changed.</li>
   <li><b>Later</b> hides the card until the next new version.</li>
 </ul>
 <h3>Choosing a soundtrack on the Mac</h3>
-<p>Many films have more than one soundtrack (other languages, 5.1 and stereo, a director's commentary). Press <b>🔊 Audio</b> (top right in full screen) or <b>Audio &amp; subs</b>: PanGaze lists every soundtrack in the film with its language and sound format. Firefox can't switch soundtracks inside a film file itself, so the Mac plays the one you choose in step with the picture, like the Sound fix (it needs ffmpeg: Settings → 🔊 Sound fix). PanGaze remembers your choice for that film.</p>
+<p>Many films have more than one soundtrack (other languages, 5.1 and stereo, a director's commentary). Press <b>🔊 Audio</b> (top right in full screen) or <b>Audio &amp; subs</b>: Onesie lists every soundtrack in the film with its language and sound format. Firefox can't switch soundtracks inside a film file itself, so the Mac plays the one you choose in step with the picture, like the Sound fix (it needs ffmpeg: Settings → 🔊 Sound fix). Onesie remembers your choice for that film.</p>
 <h3>Seeing what went wrong with a stream</h3>
 <p><b>Settings → Playback problems</b> lists streams on this device that failed, switched player (for example from ExoPlayer to MPV), tried the backup provider or reconnected, with the reason and when it happened. <b>Copy the list</b> puts it on the clipboard, handy for sending to your provider.</p>
 <h3>A film plays but has no sound (on a Mac)</h3>
 <ul>
   <li>Many films, especially from Debrid, use cinema sound (Dolby Digital, DTS, TrueHD) that web browsers can't play.</li>
-  <li>PanGaze notices the silence after a couple of seconds and converts the sound on your Mac as you watch. The picture pauses for a moment while it starts. Seeking, pausing and the volume all keep working.</li>
-  <li>This needs the free tool <b>ffmpeg</b>. Set it up once on the Mac in <b>Settings → 🔊 Sound fix → Download ffmpeg for me</b> (no Terminal needed), or PanGaze offers it the first time a film is silent. If the download is blocked, you can download ffmpeg.zip in your browser and choose the file there instead. Until then, ↗ opens the film in VLC.</li>
+  <li>Onesie notices the silence after a couple of seconds and converts the sound on your Mac as you watch. The picture pauses for a moment while it starts. Seeking, pausing and the volume all keep working.</li>
+  <li>This needs the free tool <b>ffmpeg</b>. Set it up once on the Mac in <b>Settings → 🔊 Sound fix → Download ffmpeg for me</b> (no Terminal needed), or Onesie offers it the first time a film is silent. If the download is blocked, you can download ffmpeg.zip in your browser and choose the file there instead. Until then, ↗ opens the film in VLC.</li>
   <li>The Android app plays these films itself and doesn't need this.</li>
 </ul>
 <h3>The mouse pointer disappears or feels jumpy on a computer</h3>

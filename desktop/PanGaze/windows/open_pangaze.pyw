@@ -1,4 +1,4 @@
-"""PanGaze desktop icon (Windows): makes sure PanGaze is running, then opens it
+"""Onesie desktop icon (Windows): makes sure Onesie is running, then opens it
 in Firefox, or the default browser if Firefox isn't installed. No console window."""
 import os
 import subprocess
@@ -21,7 +21,7 @@ def up():
 def message(text):
     try:
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, text, "PanGaze", 0x30)
+        ctypes.windll.user32.MessageBoxW(None, text, "Onesie", 0x30)
     except Exception:
         pass
 
@@ -40,8 +40,8 @@ if not up():
                 break
             time.sleep(0.5)
     if not up():
-        message("PanGaze couldn't start.\n\nRun 'Install PanGaze on Windows (background).bat' from the PanGaze folder, "
-                "or start it with 'Start PanGaze (Windows).bat'.")
+        message("Onesie couldn't start.\n\nRun 'Install Onesie on Windows (background).bat' from the Onesie folder, "
+                "or start it with 'Start Onesie (Windows).bat'.")
         sys.exit(1)
 
 firefox = None

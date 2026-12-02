@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What Android Auto (and other car / watch / Assistant media browsers) can see in PanGaze:
+ * What Android Auto (and other car / watch / Assistant media browsers) can see in Onesie:
  *   Radio favourites · Recent stations · TV channels (sound only) · Podcasts → episodes.
  * The page sends a copy of these lists whenever they change (MainActivity "carlib"); it's kept in the
  * app's no-backup folder because TV channel addresses contain the provider login.
@@ -75,7 +75,7 @@ final class CarLibrary {
     /** One playable thing. The extras say which list it came from (for next / previous) and what the page needs. */
     private static MediaItem playable(String list, String id, JSONObject o, boolean pod) {
         MediaMetadata.Builder md = new MediaMetadata.Builder()
-                .setTitle(o.optString("name", "PanGaze"))
+                .setTitle(o.optString("name", "Onesie"))
                 .setArtist(o.optString("sub", ""))
                 .setIsBrowsable(false).setIsPlayable(true)
                 .setMediaType(pod ? MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE : "tv".equals(list) ? MediaMetadata.MEDIA_TYPE_TV_CHANNEL : MediaMetadata.MEDIA_TYPE_RADIO_STATION);
@@ -135,7 +135,7 @@ final class CarLibrary {
         try {
             HttpURLConnection h = (HttpURLConnection) new URL(pod.optString("feedUrl")).openConnection();
             h.setConnectTimeout(10000); h.setReadTimeout(15000);
-            h.setRequestProperty("User-Agent", "PanGaze/1.0 (Android)");
+            h.setRequestProperty("User-Agent", "Onesie/1.0 (Android)");
             h.setInstanceFollowRedirects(true);
             try (InputStream in = h.getInputStream()) {
                 XmlPullParser x = android.util.Xml.newPullParser();

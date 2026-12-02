@@ -1,9 +1,9 @@
 #!/bin/bash
-# Double-click to start PanGaze. Close this window (or press Ctrl+C) to stop it.
+# Double-click to start Onesie. Close this window (or press Ctrl+C) to stop it.
 cd "$(dirname "$0")"
-# already running in the background (installed with "Install PanGaze (background).command")? just open it
+# already running in the background (installed with "Install Onesie (background).command")? just open it
 if curl -s -m 2 http://localhost:8899/__xp_ping 2>/dev/null | grep -q xp-proxy; then
-  echo "PanGaze is already running. Opening it in your browser…"
+  echo "Onesie is already running. Opening it in your browser…"
   open http://localhost:8899; exit 0
 fi
 if ! command -v python3 >/dev/null 2>&1; then

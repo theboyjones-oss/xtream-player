@@ -44,7 +44,7 @@ import java.util.HashSet;
 import java.util.Locale;
 
 /**
- * Spotify's web player (and, through YouTubeActivity, YouTube) inside PanGaze.
+ * Spotify's web player (and, through YouTubeActivity, YouTube) inside Onesie.
  *
  * Sized for the device it runs on: the page is told the screen's real width (its own phone layout on a phone,
  * the full layout on a tablet or TV) instead of a shrunk-down computer page, and it re-fits when the screen
@@ -73,7 +73,7 @@ public class WebAppActivity extends Activity {
     private FrameLayout root;                 // the site (and its loading cover)
     private FrameLayout outer;                // bar + site; a full-screen video goes on top of everything
     private LinearLayout col;
-    private LinearLayout bar;                 // "‹ PanGaze" … site name … "✕"
+    private LinearLayout bar;                 // "‹ Onesie" … site name … "✕"
     private LinearLayout cover;               // "Loading Spotify…" / "Couldn't load Spotify"
     private TextView coverText;
     private ProgressBar spinner;
@@ -241,7 +241,7 @@ public class WebAppActivity extends Activity {
                 if ("true".equals(r) && domain(String.valueOf(web.getUrl())).equals(domain(url))) { asking = false; return; }   // still on the sign-in page: it didn't work
                 new AlertDialog.Builder(this)
                         .setTitle(had == null ? "Save your " + siteName() + " sign-in?" : "Update your saved " + siteName() + " sign-in?")
-                        .setMessage("PanGaze can keep " + user + " and the password on this device only: encrypted, never in the cloud and never synced. "
+                        .setMessage("Onesie can keep " + user + " and the password on this device only: encrypted, never in the cloud and never synced. "
                                 + "Next time, press 🔑 at the top to sign in.")
                         .setPositiveButton("Save", (d, w) -> {
                             boolean ok = Vault.save(this, site(), user, pass, url);
@@ -256,9 +256,9 @@ public class WebAppActivity extends Activity {
 
     /** 🔑: types in the saved details (going to the sign-in page first if needed) and presses Log in. */
     private void signIn() {
-        if (!Vault.enabled(this)) { Toast.makeText(this, "Saved sign-ins are turned off in PanGaze Settings", Toast.LENGTH_LONG).show(); return; }
+        if (!Vault.enabled(this)) { Toast.makeText(this, "Saved sign-ins are turned off in Onesie Settings", Toast.LENGTH_LONG).show(); return; }
         JSONObject c = Vault.get(this, site());
-        if (c == null) { Toast.makeText(this, "No saved sign-in yet. Sign in once and PanGaze will offer to save it.", Toast.LENGTH_LONG).show(); return; }
+        if (c == null) { Toast.makeText(this, "No saved sign-in yet. Sign in once and Onesie will offer to save it.", Toast.LENGTH_LONG).show(); return; }
         web.evaluateJavascript("!!document.querySelector('input[type=password],input[type=email],input[autocomplete=username],input#login-username')", r -> {
             String here = String.valueOf(web.getUrl());
             if ("true".equals(r) && domain(here).equals(domain(c.optString("url")))) fill(c);
@@ -345,16 +345,16 @@ public class WebAppActivity extends Activity {
     private int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
     /** A slim bar above the site (never over it, so the site keeps its full layout):
-     *  "‹ PanGaze" goes back to PanGaze with the music still playing; "✕" closes the site. */
+     *  "‹ Onesie" goes back to Onesie with the music still playing; "✕" closes the site. */
     private void buildBar() {
         bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(0xFF0E1116);
         bar.setPadding(dp(6), 0, dp(6), 0);
-        Button back = barButton("‹  PanGaze", 0xFF3B82F6, Color.WHITE);
-        back.setContentDescription("Back to PanGaze");
-        back.setOnClickListener(v -> toPanGaze());
+        Button back = barButton("‹  Onesie", 0xFF3B82F6, Color.WHITE);
+        back.setContentDescription("Back to Onesie");
+        back.setOnClickListener(v -> toOnesie());
         bar.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)));
         TextView name = new TextView(this);
         name.setText(siteName());
@@ -370,7 +370,7 @@ public class WebAppActivity extends Activity {
         bar.addView(gap, new LinearLayout.LayoutParams(dp(8), 1));
         Button close = barButton("✕", 0xFF1F2937, 0xFFE5E7EB);
         close.setContentDescription("Close " + siteName());
-        close.setOnClickListener(v -> { WebAppService.stop(this); finishAndRemoveTask(); toPanGaze(); });
+        close.setOnClickListener(v -> { WebAppService.stop(this); finishAndRemoveTask(); toOnesie(); });
         bar.addView(close, new LinearLayout.LayoutParams(dp(44), dp(34)));
         col.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
     }
@@ -394,8 +394,8 @@ public class WebAppActivity extends Activity {
         return b;
     }
 
-    /** Back to PanGaze; the site stays open (and keeps playing) behind it. */
-    private void toPanGaze() {
+    /** Back to Onesie; the site stays open (and keeps playing) behind it. */
+    private void toOnesie() {
         startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
@@ -484,8 +484,8 @@ public class WebAppActivity extends Activity {
         if (code == KeyEvent.KEYCODE_BACK) {
             if (custom != null) { exitFullScreen(); return true; }
             if (web != null && web.canGoBack() && cover.getVisibility() != View.VISIBLE) { web.goBack(); return true; }
-            // back to PanGaze; Spotify stays open (and keeps playing) until closed from its notification
-            toPanGaze();
+            // back to Onesie; Spotify stays open (and keeps playing) until closed from its notification
+            toOnesie();
             return true;
         }
         return super.onKeyDown(code, e);
@@ -508,7 +508,7 @@ public class WebAppActivity extends Activity {
         super.onDestroy();
     }
 
-    /** Spotify / YouTube run as their own task, so going back to PanGaze doesn't close them; tapping the tile again brings it back. */
+    /** Spotify / YouTube run as their own task, so going back to Onesie doesn't close them; tapping the tile again brings it back. */
     static void open(Activity from, String site) {
         Class<?> c = "youtube".equals(site) ? YouTubeActivity.class : WebAppActivity.class;
         from.startActivity(new Intent(from, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

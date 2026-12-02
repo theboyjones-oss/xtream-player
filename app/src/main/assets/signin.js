@@ -1,5 +1,5 @@
-// PanGaze saved sign-ins: notices when you sign in to the site, so PanGaze can offer to save the details
-// on this device. The page can only offer details to PanGaze; it can never read anything PanGaze has saved.
+// Onesie saved sign-ins: notices when you sign in to the site, so Onesie can offer to save the details
+// on this device. The page can only offer details to Onesie; it can never read anything Onesie has saved.
 (function () {
   if (window.__pgSignin) return;
   window.__pgSignin = true;
