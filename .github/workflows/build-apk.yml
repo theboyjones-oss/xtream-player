@@ -69,6 +69,21 @@ jobs:
           done
           cp mac/install-user.sh "$APP/Contents/Resources/"
           chmod +x "$APP/Contents/Resources/install-user.sh" "$APP/Contents/MacOS/Onesie" mac/scripts/postinstall
+          # a second icon, "Onesie in Firefox": the same launcher, always opening Onesie in Firefox
+          FF="pkgroot/Applications/Onesie in Firefox.app"
+          mkdir -p "$FF/Contents/MacOS" "$FF/Contents/Resources"
+          cp "$APP/Contents/MacOS/Onesie" "$FF/Contents/MacOS/Onesie"
+          cp "$APP/Contents/Resources/Onesie.icns" "$APP/Contents/Resources/install-user.sh" "$FF/Contents/Resources/"
+          sed -e 's#<string>Onesie</string>#<string>Onesie in Firefox</string>#g' -e 's#<string>org.pangaze.launcher</string>#<string>org.pangaze.firefox</string>#' \
+              -e 's#<key>CFBundleExecutable</key>[[:space:]]*<string>Onesie in Firefox</string>#&#' "$APP/Contents/Info.plist" > "$FF/Contents/Info.plist"
+          python3 - "$FF/Contents/Info.plist" <<'PY'
+          import plistlib, sys
+          p = sys.argv[1]; d = plistlib.load(open(p, 'rb'))
+          d['CFBundleExecutable'] = 'Onesie'; d['CFBundleIconFile'] = 'Onesie'
+          d['CFBundleName'] = d['CFBundleDisplayName'] = 'Onesie in Firefox'; d['CFBundleIdentifier'] = 'org.pangaze.firefox'
+          plistlib.dump(d, open(p, 'wb'))
+          PY
+          chmod +x "$FF/Contents/MacOS/Onesie" "$FF/Contents/Resources/install-user.sh"
           python3 tools/mkpkg.py build pkgroot mac/scripts org.pangaze.installer "1.${{ github.run_number }}" PanGaze-Mac-Installer.pkg --mkbom /tmp/bomutils/build/bin/mkbom
           python3 tools/mkpkg.py check PanGaze-Mac-Installer.pkg
           python3 -c "import sys; sys.path.insert(0,'tools'); import mkpkg; open('/tmp/Bom','wb').write(mkpkg.check('PanGaze-Mac-Installer.pkg')[0]['Bom'])" >/dev/null

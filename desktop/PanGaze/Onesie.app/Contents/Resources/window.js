@@ -98,6 +98,15 @@ ObjC.registerSubclass({
         w.wv.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString($(START))));
         w.win.setTitle($('Onesie'));
       } catch (e) { $.NSLog($('Onesie home: ' + e)); }
+    } },
+    // View → Open in Firefox: the same Onesie in Firefox (or the normal browser if there's no Firefox)
+    'pgFirefox:': { types: ['void', ['id']], implementation: function () {
+      try {
+        const ws = $.NSWorkspace.sharedWorkspace, u = $.NSURL.URLWithString($(START));
+        const ffApp = ws.URLForApplicationWithBundleIdentifier($('org.mozilla.firefox'));
+        if (!ffApp.isNil()) ws.openURLsWithApplicationAtURLConfigurationCompletionHandler($.NSArray.arrayWithObject(u), ffApp, $.NSWorkspaceOpenConfiguration.configuration, null);
+        else ws.openURL(u);
+      } catch (e) { openOutside(START); }
     } }
   }
 });
@@ -223,6 +232,8 @@ function buildMenus() {
   item(v, 'Forward', 'goForward:', ']');
   const hm = item(v, 'Back to Onesie', 'pgHome:', 'h', CMD | SHIFT);
   hm.setTarget(home);
+  const ff = item(v, 'Open in Firefox', 'pgFirefox:', 'f', CMD | SHIFT);
+  ff.setTarget(home);
   item(v, 'Enter Full Screen', 'toggleFullScreen:', 'f', CMD | CTRL);
   const w = submenu(bar, 'Window');
   item(w, 'Minimise', 'performMiniaturize:', 'm');
