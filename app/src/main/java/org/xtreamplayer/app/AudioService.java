@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
-import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.ForwardingPlayer;
@@ -196,12 +195,12 @@ public class AudioService extends MediaSessionService {
         } catch (Exception ignored) { }
     }
 
-    @Nullable @Override
+    @Override
     public MediaSession onGetSession(MediaSession.ControllerInfo controller) { return session; }
 
     /** Swiped away from recent apps: keep playing if something is playing, otherwise finish. */
     @Override
-    public void onTaskRemoved(@Nullable Intent rootIntent) {
+    public void onTaskRemoved(Intent rootIntent) {
         if (exo == null || !exo.getPlayWhenReady() || exo.getMediaItemCount() == 0) stopSelf();
     }
 
