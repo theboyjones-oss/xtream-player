@@ -32,7 +32,7 @@ import android.widget.TextView;
 import org.json.JSONObject;
 
 /**
- * Spotify's web player inside PanGaze.
+ * Spotify's web player (and, through YouTubeActivity, YouTube) inside PanGaze.
  *
  * Sized for the device it runs on: the page is told the screen's real width (its own phone layout on a phone,
  * the full layout on a tablet or TV) instead of a shrunk-down computer page, and it re-fits when the screen
@@ -42,7 +42,21 @@ import org.json.JSONObject;
 public class WebAppActivity extends Activity {
 
     static final String URL = "https://open.spotify.com/";
+    static final String YT_URL = "https://m.youtube.com/";
     static WebAppActivity current;
+    private View custom;                      // a video in full screen
+    private WebChromeClient.CustomViewCallback customCb;
+
+    /** Which site this screen shows; YouTubeActivity says "youtube". */
+    String site() { return "spotify"; }
+    boolean yt() { return "youtube".equals(site()); }
+    String siteName() { return yt() ? "YouTube" : "Spotify"; }
+    /** YouTube: its phone site on a phone, its full site on a tablet or TV (both laid out at the screen's real width). */
+    String home() { return yt() ? (big() ? "https://www.youtube.com/?app=desktop" : "https://m.youtube.com/?app=m") : URL; }
+    boolean big() {
+        Configuration c = getResources().getConfiguration();
+        return c.smallestScreenWidthDp >= 600 || (c.uiMode & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION;
+    }
     private WebView web;
     private FrameLayout root;
     private LinearLayout cover;               // "Loading Spotify…" / "Couldn't load Spotify"
@@ -55,6 +69,7 @@ public class WebAppActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (current != null && current != this) current.finishAndRemoveTask();   // one of Spotify / YouTube at a time
         current = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.BLACK);
@@ -91,14 +106,14 @@ public class WebAppActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String s = r.getUrl().getScheme();
-                // stay in the web player: ignore "open the Spotify app" links (intent:, spotify:)
+                // stay on the web version: ignore "open the app" links (intent:, spotify:, vnd.youtube:)
                 return !("http".equals(s) || "https".equals(s));
             }
             @Override
             public void onPageFinished(WebView v, String url) { if (!failed) h.postDelayed(() -> { if (!failed) showCover(null); }, 400); }
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame()) { failed = true; showCover("Couldn't load Spotify. Check the internet connection and try again."); }
+                if (r.isForMainFrame()) { failed = true; showCover("Couldn't load " + siteName() + ". Check the internet connection and try again."); }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -111,11 +126,26 @@ public class WebAppActivity extends Activity {
             }
             @Override
             public void onProgressChanged(WebView v, int p) { if (p >= 100 && !failed) showCover(null); }
+            // a video's full-screen button: fills the screen (landscape on a phone)
+            @Override
+            public void onShowCustomView(View v, CustomViewCallback cb) {
+                if (custom != null) { cb.onCustomViewHidden(); return; }
+                custom = v; customCb = cb;
+                root.setFitsSystemWindows(false);
+                root.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                web.setVisibility(View.GONE);
+                getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+                if (getResources().getConfiguration().smallestScreenWidthDp < 600)
+                    setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            }
+            @Override
+            public void onHideCustomView() { exitFullScreen(); }
         });
 
         if (b != null) { web.restoreState(b); showCover(null); }
         else load();
-        WebAppService.start(this, "Spotify");
+        WebAppService.start(this, siteName());
         h.postDelayed(poll, 2000);
     }
 
@@ -124,13 +154,25 @@ public class WebAppActivity extends Activity {
     private String userAgent(String ua) {
         String chrome = ua.replaceAll(".*Chrome/([0-9.]+).*", "$1");
         if (!chrome.matches("[0-9.]+")) chrome = "131.0.0.0";
-        Configuration c = getResources().getConfiguration();
-        boolean big = c.smallestScreenWidthDp >= 600 || (c.uiMode & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION;
+        boolean big = big();
         return "Mozilla/5.0 (Linux; Android " + Build.VERSION.RELEASE + "; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chrome
                 + (big ? " Safari/537.36" : " Mobile Safari/537.36");
     }
 
-    private void load() { failed = false; showCover(""); web.loadUrl(URL); }
+    private void load() { failed = false; showCover(""); web.loadUrl(home()); }
+
+    private void exitFullScreen() {
+        if (custom == null) return;
+        root.removeView(custom);
+        custom = null;
+        web.setVisibility(View.VISIBLE);
+        root.setFitsSystemWindows(true);
+        root.requestApplyInsets();
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        if (customCb != null) customCb.onCustomViewHidden();
+        customCb = null;
+    }
 
     private int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
@@ -153,7 +195,7 @@ public class WebAppActivity extends Activity {
         retry.setAllCaps(false);
         retry.setTextColor(Color.BLACK);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF1ED760); bg.setCornerRadius(dp(24));
+        bg.setColor(yt() ? 0xFFF1F1F1 : 0xFF1ED760); bg.setCornerRadius(dp(24));
         retry.setBackground(bg);
         retry.setPadding(dp(28), 0, dp(28), 0);
         retry.setOnClickListener(v -> load());
@@ -167,7 +209,7 @@ public class WebAppActivity extends Activity {
         cover.setVisibility(View.VISIBLE);
         boolean err = !msg.isEmpty();
         spinner.setVisibility(err ? View.GONE : View.VISIBLE);
-        coverText.setText(err ? msg : "Loading Spotify…");
+        coverText.setText(err ? msg : "Loading " + siteName() + "…");
         retry.setVisibility(err ? View.VISIBLE : View.GONE);
         if (err) retry.requestFocus();
     }
@@ -190,6 +232,17 @@ public class WebAppActivity extends Activity {
     /** Earphone, lock-screen and notification buttons: press Spotify's own buttons. */
     void control(String cmd) {
         if (web == null) return;
+        if (yt()) {
+            String js;
+            if ("next".equals(cmd)) js = "(function(){var b=document.querySelector('.ytp-next-button,[aria-label^=\"Next\"]');if(b)b.click();})()";
+            else if ("prev".equals(cmd)) js = "(function(){var v=document.querySelector('video');if(v&&v.currentTime>5)v.currentTime=0;else history.back();})()";
+            else js = "(function(){var v=document.querySelector('video');if(!v)return;"
+                    + ("play".equals(cmd) ? "v.play()" : "pause".equals(cmd) ? "v.pause()" : "v.paused?v.play():v.pause()") + "})()";
+            web.evaluateJavascript(js, null);
+            h.removeCallbacks(poll);
+            h.postDelayed(poll, 700);
+            return;
+        }
         String btn = "next".equals(cmd) ? "control-button-skip-forward" : "prev".equals(cmd) ? "control-button-skip-back" : "control-button-playpause";
         String guard = "play".equals(cmd) ? "if(playing)return;" : "pause".equals(cmd) ? "if(!playing)return;" : "";
         String js = "(function(){var m=[].slice.call(document.querySelectorAll('video,audio'));var playing=m.some(function(e){return !e.paused});"
@@ -206,6 +259,7 @@ public class WebAppActivity extends Activity {
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
         if (code == KeyEvent.KEYCODE_BACK) {
+            if (custom != null) { exitFullScreen(); return true; }
             if (web != null && web.canGoBack() && cover.getVisibility() != View.VISIBLE) { web.goBack(); return true; }
             // back to PanGaze; Spotify stays open (and keeps playing) until closed from its notification
             if (!moveTaskToBack(true)) finish();
@@ -231,8 +285,9 @@ public class WebAppActivity extends Activity {
         super.onDestroy();
     }
 
-    /** Spotify runs as its own task, so going back to PanGaze doesn't close it; tapping the tile again brings it back. */
-    static void open(Activity from) {
-        from.startActivity(new Intent(from, WebAppActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    /** Spotify / YouTube run as their own task, so going back to PanGaze doesn't close them; tapping the tile again brings it back. */
+    static void open(Activity from, String site) {
+        Class<?> c = "youtube".equals(site) ? YouTubeActivity.class : WebAppActivity.class;
+        from.startActivity(new Intent(from, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 }

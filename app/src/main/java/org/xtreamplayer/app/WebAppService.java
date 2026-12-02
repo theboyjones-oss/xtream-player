@@ -15,7 +15,7 @@ import android.os.Build;
 import android.os.IBinder;
 
 /**
- * Keeps Spotify (WebAppActivity) playing in the background, shows a notification with
+ * Keeps Spotify / YouTube (WebAppActivity) playing in the background, shows a notification with
  * play/pause/next/previous, and passes Bluetooth earphone and lock-screen buttons to the site.
  */
 public class WebAppService extends Service {
@@ -52,7 +52,7 @@ public class WebAppService extends Service {
         super.onCreate();
         inst = this;
         if (Build.VERSION.SDK_INT >= 26)
-            getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CH, "Spotify playing", NotificationManager.IMPORTANCE_LOW));
+            getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CH, "Spotify / YouTube playing", NotificationManager.IMPORTANCE_LOW));
         session = new MediaSession(this, "PanGazeWeb");
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { send("play"); }
@@ -111,7 +111,7 @@ public class WebAppService extends Service {
     @SuppressWarnings("deprecation")
     private Notification build() {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
-        Intent open = new Intent(this, WebAppActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent open = new Intent(this, "YouTube".equals(site) ? YouTubeActivity.class : WebAppActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         b.setSmallIcon(playing ? android.R.drawable.ic_media_play : android.R.drawable.ic_media_pause)
                 .setContentTitle(title)
                 .setContentText(site + " in PanGaze")

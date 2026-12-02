@@ -105,6 +105,15 @@
             android:theme="@style/AppTheme"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density" />
 
+        <activity
+            android:name=".YouTubeActivity"
+            android:label="YouTube"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="org.xtreamplayer.app.youtube"
+            android:theme="@style/AppTheme"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density" />
+
         <service
             android:name=".WebAppService"
             android:exported="false"

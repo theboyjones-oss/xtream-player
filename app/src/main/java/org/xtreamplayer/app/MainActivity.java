@@ -345,10 +345,11 @@ public class MainActivity extends Activity {
                     if ("play".equals(in.optString("cmd"))) runOnUiThread(this::askNotificationPermission);   // the "playing" notification keeps it going
                     AudioService.command(getApplicationContext(), in);
                     break;
-                case "spotify":           // Spotify's web player inside the app (WebAppActivity)
+                case "spotify":           // Spotify's web player / YouTube's site inside the app (WebAppActivity)
+                case "youtube":
                     runOnUiThread(() -> {
-                        try { WebAppActivity.open(this); askNotificationPermission(); }
-                        catch (Exception e) { openExternal(WebAppActivity.URL); }   // couldn't open it inside: use the browser
+                        try { WebAppActivity.open(this, cmd); askNotificationPermission(); }
+                        catch (Exception e) { openExternal("youtube".equals(cmd) ? WebAppActivity.YT_URL : WebAppActivity.URL); }   // couldn't open it inside: use the browser
                     });
                     break;
                 case "update":            // download the newest APK and open the installer

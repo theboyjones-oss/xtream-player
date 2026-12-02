@@ -313,14 +313,14 @@ body.tv .cu-it{scroll-margin:40px 0 10px}
 .vpnPill.off{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);color:#fca5a5}
 .vpnPill.off i{background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.22)}
 /* small square icon tiles, centred, in even rows (--cols is worked out from how many there are and the space: see tileCols) */
-.hTiles{--cols:8;display:flex;flex-wrap:wrap;justify-content:center;gap:14px;max-width:calc(var(--cols) * 78px + (var(--cols) - 1) * 14px);margin:4px auto 62px;position:relative;z-index:2}   /* room for the name that pops out underneath */
+.hTiles{--cols:8;display:flex;flex-wrap:wrap;justify-content:center;gap:60px 14px;max-width:calc(var(--cols) * 78px + (var(--cols) - 1) * 14px);margin:4px auto 62px;position:relative;z-index:2}   /* room for the name that pops out underneath */
 .htile{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 78px;width:78px;height:78px;padding:0;border-radius:20px;color:#f1f5f9;transition:transform .12s,box-shadow .12s}
 .htile svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .htile .hl{position:absolute;top:calc(100% + 10px);left:50%;transform:translate(-50%,-4px);opacity:0;pointer-events:none;white-space:nowrap;text-align:center;padding:7px 12px;border-radius:10px;background:var(--toast);border:1px solid var(--edge);box-shadow:0 8px 24px rgba(0,0,0,.45);transition:opacity .12s,transform .12s;z-index:5}
 .htile:hover .hl,.htile:focus .hl,.htile:focus-visible .hl{opacity:1;transform:translate(-50%,0)}
 .htile b{display:block;font-size:15px}
 .htile small{display:block;font-size:12px;opacity:.8;margin-top:1px;font-weight:500}
-.t-spotify{background:#123d22;border-color:#1d6035}.t-debrid{background:#3b2a0e;border-color:#5f4516}.t-rec{background:#4a1630;border-color:#6e2147}
+.t-spotify{background:#123d22;border-color:#1d6035}.t-youtube{background:#4a1515;border-color:#702020}.t-debrid{background:#3b2a0e;border-color:#5f4516}.t-rec{background:#4a1630;border-color:#6e2147}
 .htile:hover,.htile:focus-visible{border-color:#f8fafc;transform:translateY(-2px);box-shadow:0 0 0 2px #f8fafc,0 16px 36px rgba(0,0,0,.45);outline:none}
 body.tv .htile:focus{outline:none;transform:scale(1.05);box-shadow:0 0 0 3px #f8fafc,0 18px 40px rgba(0,0,0,.5)}
 .t-live{background:#1d3a6e;border-color:#2f5597}.t-guide{background:#2c2257;border-color:#43358a}.t-vod{background:#4a1f24;border-color:#6e2e35}
@@ -756,7 +756,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your PanGaze account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (f)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">PanGaze version 2 Dec 2026 (g)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -908,9 +908,10 @@ body.tv .hlpB{font-size:17px}
 
 <script>
 'use strict';
-// Mac app: Spotify opens in its own PanGaze window by loading PanGaze with #spotify, which goes straight to the web player
-// (works with every version of the Mac window: it opens PanGaze's own addresses in a new PanGaze window, sized to fit).
+// Mac app: Spotify / YouTube open in their own PanGaze window by loading PanGaze with #spotify / #youtube, which goes
+// straight to the site (works with every version of the Mac window: it opens PanGaze's own addresses in a new PanGaze window).
 if (location.hash === '#spotify') location.replace('https://open.spotify.com/');
+if (location.hash === '#youtube') location.replace('https://www.youtube.com/');
 /* =========================================================
    PanGaze — single-file all-in-one media player
    Live TV · EPG (now/next, per-channel schedule, grid guide)
@@ -4233,16 +4234,19 @@ const HICON = {
   multi: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', radio: 'M4 9h16v11H4zM7 9l10-5M7 13h4M7 16h4M16 14.5h.01',
   debrid: 'M13 2 4 14h7l-1 8 9-12h-7z', media: 'M3 6h7l2 2h9v11H3zM10 12l4 2.5-4 2.5z',
   rec: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
-  spotify: 'M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'
+  spotify: 'M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  youtube: 'M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM10 9l5 3-5 3z'
 };
-// Spotify's web player: in the Android app a full-screen Spotify screen sized to the device (keeps playing in the
-// background, earphone buttons work); in the Mac app its own PanGaze window; in a browser a new tab.
-function openSpotify() {
+// Spotify's web player and YouTube: in the Android app a full-screen screen sized to the device (keeps playing in the
+// background, earphone buttons work); in the Mac app their own PanGaze window; in a browser a new tab.
+const WEBSITES = { spotify: ['Spotify', 'https://open.spotify.com/'], youtube: ['YouTube', 'https://www.youtube.com/'] };
+function openSite(k) {
+  const w = WEBSITES[k]; if (!w) return;
   if (radio.cur) radioStop();
   if (S.playing) stopPlayback();
-  if (IS_APP) return void nat('spotify').catch(() => toast('Couldn\'t open Spotify'));
-  if (IS_MAC_APP) return void window.open(location.origin + '/#spotify');
-  window.open('https://open.spotify.com/', '_blank', 'noopener');
+  if (IS_APP) return void nat(k).catch(() => toast('Couldn\'t open ' + w[0]));
+  if (IS_MAC_APP) return void window.open(location.origin + '/#' + k);
+  window.open(w[1], '_blank', 'noopener');
 }
 // even rows: as few rows as fit, with the tiles shared out equally (e.g. on a phone 10 = 5 + 5, 8 = 4 + 4, 7 = 4 + 3)
 function tileCols(n) {
@@ -4265,7 +4269,8 @@ function homeTiles() {
     kids ? null : ['debrid', 'Debrid', 'Films and shows'],
     ['media', 'My Media', 'Your own videos'],
     S.rec && !kids ? ['rec', 'Recordings', 'Recorded programmes'] : null,
-    kids ? null : ['spotify', 'Spotify', 'Web player']
+    kids ? null : ['spotify', 'Spotify', 'Web player'],
+    kids ? null : ['youtube', 'YouTube', 'Videos']
   ].filter(Boolean);
   // small icon tiles: the name pops out underneath when one is focused or hovered (phones show it always)
   return `<nav class="hTiles" aria-label="Sections" style="--cols:${tileCols(t.length)}">${t.map(([v, label, sub]) => `<button class="htile t-${v}" data-go="${v}" aria-label="${esc(label)}: ${esc(sub)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HICON[v]}"/></svg><span class="hl"><b>${label}</b><small>${sub}</small></span></button>`).join('')}</nav>`;
@@ -4334,7 +4339,7 @@ function renderHome() {
 $('#homeWrap').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'vpnPill') { await vpnCheck(true); return toast((VPN.on ? '🟢 ' : '🔴 ') + b.title + (VPN.on == null ? '' : VPN.on ? '' : '. Your provider sees your home internet address.'), 4000); }
-  if (b.dataset.go === 'spotify') return openSpotify();
+  if (WEBSITES[b.dataset.go]) return openSite(b.dataset.go);
   if (b.dataset.go) return switchView(b.dataset.go);
   if (b.dataset.ch) { const ch = S.liveById.get(+b.dataset.ch); if (ch) { switchView('live'); playChannel(ch); } return; }
   if (b.dataset.rem) { const r = reminders().find(x => x.id === b.dataset.rem); if (!r) return; if (r.start <= nowS()) return remWatch(r); const ch = S.liveById.get(+r.sid); const p = ch && (await getFullEpg(ch.stream_id)).find(x => x.start === r.start); if (p) progModal(ch, p); return; }
