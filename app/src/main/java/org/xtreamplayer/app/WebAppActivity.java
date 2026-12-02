@@ -20,6 +20,7 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -30,6 +31,14 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import org.json.JSONObject;
+
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.util.HashSet;
+import java.util.Locale;
 
 /**
  * Spotify's web player (and, through YouTubeActivity, YouTube) inside PanGaze.
@@ -112,7 +121,16 @@ public class WebAppActivity extends Activity {
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
 
+        if (yt()) startAdBlock();
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return yt() && isAd(r.getUrl()) ? EMPTY() : null;
+            }
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                if (yt() && adJs != null && !docStart) v.evaluateJavascript(adJs, null);   // older WebView: as early as it can
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String s = r.getUrl().getScheme();
@@ -167,6 +185,47 @@ public class WebAppActivity extends Activity {
         boolean big = big();
         return "Mozilla/5.0 (Linux; Android " + Build.VERSION.RELEASE + "; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chrome
                 + (big ? " Safari/537.36" : " Mobile Safari/537.36");
+    }
+
+    /* ---------- YouTube ad blocker ---------- */
+    private String adJs;
+    private boolean docStart;
+    // advert and advert-tracking addresses; the videos themselves come from elsewhere (googlevideo.com) and aren't touched
+    private static final String[] AD_HOSTS = { "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+            "imasdk.googleapis.com", "pagead2.googlesyndication.com", "adservice.google.com", "ade.googlesyndication.com" };
+    private static final String[] AD_PATHS = { "/pagead/", "/api/stats/ads", "/ptracking", "/get_midroll_", "/youtubei/v1/log_event?alt=json&key=ad",
+            "/pcs/activeview", "/ad_data_", "/api/stats/atr", "/generate_204?ad" };
+
+    private static WebResourceResponse EMPTY() {
+        return new WebResourceResponse("text/plain", "utf-8", 204, "No Content", new java.util.HashMap<>(), new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static boolean isAd(android.net.Uri u) {
+        String h = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
+        for (String a : AD_HOSTS) if (h.equals(a) || h.endsWith("." + a)) return true;
+        if (!(h.endsWith("youtube.com") || h.endsWith("google.com"))) return false;
+        String p = (u.getEncodedPath() == null ? "" : u.getEncodedPath()) + (u.getEncodedQuery() == null ? "" : "?" + u.getEncodedQuery());
+        for (String a : AD_PATHS) if (p.startsWith(a) || p.contains(a)) return true;
+        return false;
+    }
+
+    /** Adds the ad blocker (assets/ytadblock.js) to every YouTube page, before YouTube's own code runs. */
+    private void startAdBlock() {
+        try (InputStream in = getAssets().open("ytadblock.js")) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192]; int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            adJs = bo.toString("UTF-8");
+        } catch (Exception e) { return; }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            try {
+                HashSet<String> rules = new HashSet<>();
+                rules.add("https://*.youtube.com");
+                rules.add("https://youtube.com");
+                WebViewCompat.addDocumentStartJavaScript(web, adJs, rules);
+                docStart = true;
+            } catch (Exception ignored) { }
+        }
     }
 
     private void load() { failed = false; showCover(""); web.loadUrl(home()); }
