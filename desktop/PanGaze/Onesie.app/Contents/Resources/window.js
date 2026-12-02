@@ -243,6 +243,11 @@ try {
   app.activateIgnoringOtherApps(true);
   try { app.activate; } catch (e) {}                               // macOS 14+
   try { wins[0].win.orderFrontRegardless; } catch (e) {}
+  // clicking the Onesie app again while this window is open: the launcher leaves a note, and the window comes forward
+  const SHOW = envGet('PG_SHOW');
+  if (SHOW) $.NSTimer.scheduledTimerWithTimeIntervalRepeatsBlock(0.7, true, () => {
+    try { const fm = $.NSFileManager.defaultManager; if (fm.fileExistsAtPath($(SHOW))) { fm.removeItemAtPathError($(SHOW), null); showMain(); } } catch (e) {}
+  });
   app.run;
 } catch (e) {
   // couldn't make the window on this Mac: fall back to the browser so Onesie still opens
