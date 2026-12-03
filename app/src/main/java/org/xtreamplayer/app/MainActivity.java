@@ -221,7 +221,20 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); NativeExtras.top = this; Updater.onResume(this); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); NativeExtras.top = this; Updater.onResume(this); applyAppFull(); }
+
+    // Full screen for the whole app (Settings → "Full screen when Onesie opens"): status and navigation bars hidden;
+    // swipe in from the top or bottom edge to see them for a moment.
+    private boolean appFull = true;
+    @Override public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) applyAppFull(); }
+    @SuppressWarnings("deprecation")
+    private void applyAppFull() {
+        if (customView != null) return;                       // a full-screen video looks after itself
+        View d = getWindow().getDecorView();
+        // (no "layout" flags: the page still makes room for the keyboard when you type)
+        d.setSystemUiVisibility(appFull ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                        : View.SYSTEM_UI_FLAG_VISIBLE);
+    }
 
     long versionCode() {
         try {
@@ -378,6 +391,10 @@ public class MainActivity extends Activity {
                     out.put("on", Vault.enabled(this)).put("items", Vault.list(this));
                     break;
                 }
+                case "fullscreen":        // Settings → Full screen when Onesie opens
+                    appFull = in.optBoolean("on", true);
+                    runOnUiThread(this::applyAppFull);
+                    break;
                 case "carlib":            // the lists Android Auto shows (radio, TV sound-only, podcasts)
                     CarLibrary.save(getApplicationContext(), in.optJSONObject("lib") == null ? new JSONObject() : in.optJSONObject("lib"));
                     break;
@@ -750,6 +767,7 @@ public class MainActivity extends Activity {
             customView = null;
             web.setVisibility(View.VISIBLE);
             setFullscreenUi(false);
+            applyAppFull();
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
             if (customCallback != null) customCallback.onCustomViewHidden();
             customCallback = null;

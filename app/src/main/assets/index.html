@@ -757,7 +757,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 2 Dec 2026 (m)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 3 Dec 2026 (a)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -3002,7 +3002,8 @@ function openSettings() {
         <option value="large" ${st.tvScale === 'large' ? 'selected' : ''}>Large (bigger text)</option></select></div>
       <div><label>Theme</label><select id="sPalette">${Object.entries(PALETTES).map(([k, p]) => `<option value="${k}" ${(st.palette || 'original') === k ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
       <div><label>Accent colour</label><select id="sTheme"><option value="auto" ${st.theme === 'auto' ? 'selected' : ''}>Theme's own</option>${Object.keys(THEMES).map(k => `<option value="${k}" ${(st.theme || 'blue') === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></div>
-      <div><label>Full screen when Onesie opens</label><select id="sFs"><option value="auto" ${(st.fullscreen || 'auto') === 'auto' ? 'selected' : ''}>In Firefox</option><option value="on" ${st.fullscreen === 'on' ? 'selected' : ''}>In every browser</option><option value="off" ${st.fullscreen === 'off' ? 'selected' : ''}>Never</option></select></div>
+      <div><label>Full screen when Onesie opens</label><select id="sFs">${IS_APP ? `<option value="auto" ${(st.fullscreen || 'auto') !== 'off' ? 'selected' : ''}>Yes (hide the phone's bars)</option><option value="off" ${st.fullscreen === 'off' ? 'selected' : ''}>No</option>`
+        : `<option value="auto" ${(st.fullscreen || 'auto') === 'auto' ? 'selected' : ''}>In Firefox</option><option value="on" ${st.fullscreen === 'on' ? 'selected' : ''}>In every browser</option><option value="off" ${st.fullscreen === 'off' ? 'selected' : ''}>Never</option>`}</select></div>
       <div><label>Background</label><select id="sBg"><option value="dark" ${st.bg !== 'oled' ? 'selected' : ''}>Dark grey</option><option value="oled" ${st.bg === 'oled' ? 'selected' : ''}>Black (best on OLED TVs &amp; phones)</option></select></div>
     </div>
     <h3 style="margin:22px 0 6px">More</h3>
@@ -3077,7 +3078,7 @@ function openSettings() {
     if ($('#sRecPre')) { S.settings.recPre = Math.max(0, parseFloat($('#sRecPre').value) || 0); S.settings.recPost = Math.max(0, parseFloat($('#sRecPost').value) || 0); }
     LS.set('xp.settings', S.settings); applyProxySetting();
     const codeErr = await syncSaveForm();
-    closeModal(); applyTvMode(); applyTheme(); fsUpdate(); toast(codeErr ? '⚠️ Settings saved, but the Onesie code didn\'t work: ' + codeErr : 'Settings saved', codeErr ? 6000 : 2500); syncNow();
+    closeModal(); applyTvMode(); applyTheme(); fsUpdate(); appFullscreen(); toast(codeErr ? '⚠️ Settings saved, but the Onesie code didn\'t work: ' + codeErr : 'Settings saved', codeErr ? 6000 : 2500); syncNow();
   };
   $('#sLists').onclick = channelListManager;
   $('#sPair').onclick = pairModal;
@@ -7732,8 +7733,14 @@ function fsFirstAction(e) {
   fsDisarm();
   if (fsWanted() && !fsLeftByUser) fsEnter();
 }
+// Android app: the whole app full screen (the setting above), done by the app itself
+function appFullscreen() { if (IS_APP) nat('fullscreen', { on: ((S.settings && S.settings.fullscreen) || 'auto') !== 'off' }).catch(() => {}); }
 function fsArm() {
+  appFullscreen();
   if (fsArmed || !fsWanted() || fsLeftByUser || document.fullscreenElement) return;
+  // Try straight away. Browsers normally refuse until you click or press a key (a pretend click doesn't count);
+  // Firefox allows it if full-screen-api.allow-trusted-requests-only is false in about:config (see Help).
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { fsUpdate(); }, () => {});
   fsArmed = true;
   addEventListener('click', fsFirstAction, true); addEventListener('keydown', fsFirstAction, true);
   fsUpdate();
