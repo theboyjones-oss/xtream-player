@@ -766,7 +766,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 14 Dec 2026 (c)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 14 Dec 2026 (d)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -4333,6 +4333,14 @@ const HICON = {
   debrid: 'M13 2 4 14h7l-1 8 9-12h-7z', media: 'M3 6h7l2 2h9v11H3zM10 12l4 2.5-4 2.5z',
   rec: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z'
 };
+// even rows: as few rows as fit, with the tiles shared out equally (e.g. on a phone 10 = 5 + 5, 8 = 4 + 4, 7 = 4 + 3)
+function tileCols(n) {
+  const w = ($('#homeWrap') && $('#homeWrap').clientWidth) || innerWidth;
+  const max = innerWidth <= 600 ? 5 : Math.max(3, Math.floor((w + 14) / (78 + 14)));
+  const rows = Math.ceil(n / max);
+  return Math.ceil(n / rows);
+}
+addEventListener('resize', () => { const n = $('#homeWrap .hTiles'); if (n) n.style.setProperty('--cols', tileCols(n.children.length)); });
 function homeTiles() {
   const xc = S.acc.type !== 'm3u', kids = kidsOn();
   const nLive = visibleLive(S.live || []).length, nRadio = radioFavs().length;
