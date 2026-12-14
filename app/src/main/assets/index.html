@@ -766,7 +766,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 14 Dec 2026 (a)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 14 Dec 2026 (b)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -7145,25 +7145,25 @@ async function podSearchApi(q) {
   add(f.status === 'fulfilled' ? f.value : []);
   return out.slice(0, 50);
 }
-async function podTop() {
-  const c = LS.get('xp.podtop', null);
+// the two podcast lists on the Podcasts page: Apple's UK chart and fyyd's popular podcasts (each kept for 12 hours)
+async function podList(key, fetchList) {
+  const c = LS.get(key, null);
   if (c && c.list && c.list.length && Date.now() - c.t < 12 * 3600e3) return c.list;
   try {
-    const d = await podGet('https://rss.applemarketingtools.com/api/v2/gb/podcasts/top/40/podcasts.json');
-    const l = ((d.feed || {}).results || []).map(r => ({ appleId: r.id, name: r.name, artist: r.artistName, img: String(r.artworkUrl100 || '').replace('100x100', '400x400') }));
-    if (!l.length) throw new Error('empty chart');
-    LS.set('xp.podtop', { t: Date.now(), list: l, title: 'Top podcasts in the UK' });
+    const l = await fetchList();
+    if (!l.length) throw new Error('empty list');
+    LS.set(key, { t: Date.now(), list: l });
     return l;
-  } catch (e) {
-    try {   // second provider
-      const d = await podGet('https://api.fyyd.de/0.2/feature/podcast/hot?count=40&language=en');
-      const l = (d.data || []).filter(r => r.xmlURL).map(r => ({ feedUrl: r.xmlURL, name: r.title, artist: r.author || '', img: r.imgURL || '' }));
-      if (l.length) { LS.set('xp.podtop', { t: Date.now() - 10 * 3600e3, list: l, title: 'Popular podcasts' }); return l; }
-    } catch {}
-    if (c && c.list && c.list.length) return c.list;          // an older copy beats nothing
-    throw e;
-  }
+  } catch (e) { if (c && c.list && c.list.length) return c.list; throw e; }     // an older copy beats nothing
 }
+const podTop = () => podList('xp.podtop.apple', async () => {
+  const d = await podGet('https://rss.applemarketingtools.com/api/v2/gb/podcasts/top/50/podcasts.json');
+  return ((d.feed || {}).results || []).map(r => ({ appleId: r.id, name: r.name, artist: r.artistName, img: String(r.artworkUrl100 || '').replace('100x100', '400x400') }));
+});
+const podHot = () => podList('xp.podtop.fyyd', async () => {
+  const d = await podGet('https://api.fyyd.de/0.2/feature/podcast/hot?count=50&language=en');
+  return (d.data || []).filter(r => r.xmlURL).map(r => ({ feedUrl: r.xmlURL, name: r.title, artist: r.author || '', img: r.imgURL || r.layoutImageURL || '' }));
+});
 function podCard(p) { return `<button class="rcard podc" data-pod="${esc(JSON.stringify({ feedUrl: p.feedUrl || '', appleId: p.appleId || '', name: p.name, img: p.img }))}"><span class="rlogo">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" onerror="this.remove()">` : '🎙'}</span><span class="grow" style="min-width:0;text-align:left"><b class="ellip" style="display:block">${esc(p.name)}</b><span class="muted ellip" style="display:block;font-size:12px">${esc(p.artist || 'Podcast')}</span></span></button>`; }
 async function podLoad(mode, q) {
   radio.mode = mode;
@@ -7181,10 +7181,16 @@ async function podLoad(mode, q) {
       const subs = podSubs();
       // your own podcasts show straight away; the chart fills in when it arrives
       grid.innerHTML = subs.length ? `<h3 class="podH">Your podcasts</h3>${subs.map(podCard).join('')}` : '';
-      const top = await podTop().catch(() => []); if (seq !== podLoad.seq) return;
-      const title = (LS.get('xp.podtop', {}) || {}).title || 'Top podcasts in the UK';
-      if (top.length) grid.insertAdjacentHTML('beforeend', `<h3 class="podH">${esc(title)}</h3>${top.map(podCard).join('')}`);
-      note.innerHTML = top.length || subs.length ? 'Search above to find any podcast.' : 'Couldn\'t reach the podcast directories just now. <button id="podRetry">Try again</button> or search above.';
+      // both lists load at the same time; each appears as soon as it arrives (Apple's chart always first)
+      grid.insertAdjacentHTML('beforeend', '<div id="podTopBox" style="display:contents"></div><div id="podHotBox" style="display:contents"></div>');
+      const show = (id, title, from, l) => { const b = $('#' + id); if (seq === podLoad.seq && b && l.length) b.innerHTML = `<h3 class="podH">${title} <span class="muted" style="font-size:12px;font-weight:400">from ${from}</span></h3>${l.map(podCard).join('')}`; };
+      const [top, hot] = await Promise.all([
+        podTop().then(l => (show('podTopBox', 'Top podcasts in the UK', 'Apple Podcasts', l), l)).catch(() => []),
+        podHot().then(l => (show('podHotBox', 'Popular podcasts', 'fyyd', l), l)).catch(() => [])
+      ]);
+      if (seq !== podLoad.seq) return;
+      if (TV.on) tvTabindex(grid);
+      note.innerHTML = top.length || hot.length || subs.length ? 'Search above to find any podcast.' : 'Couldn\'t reach the podcast directories just now. <button id="podRetry">Try again</button> or search above.';
       const rb = $('#podRetry'); if (rb) rb.onclick = () => podLoad('pod');
     }
     if (TV.on) tvTabindex(grid);
