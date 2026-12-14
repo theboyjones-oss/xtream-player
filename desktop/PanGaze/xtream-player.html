@@ -452,6 +452,15 @@ body.tv .sr-it,body.tv .mvp-it{scroll-margin:40px}
 .rstar.on{color:#facc15}
 #radioBar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:95;display:flex;align-items:center;gap:10px;width:min(720px,96vw);background:var(--toast);border:1px solid var(--edge);border-radius:14px;padding:8px 12px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 #radioBar button{padding:6px 11px}
+/* radio controls in the top bar, on every screen; the big bar at the bottom only shows on the Radio screen */
+#hdrRadio{display:flex;align-items:center;gap:4px;background:var(--panel2,rgba(255,255,255,.05));border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;max-width:300px;min-width:0}
+#hdrRadio.hidden{display:none}
+#hdrRadio .eq{flex:none}
+#hdrRadio button{padding:4px 9px;border-radius:999px;font-size:13px;min-width:0}
+#hdrRadio #hrName{background:none;border:0;max-width:170px;font-weight:600;padding:4px 6px}
+#hdrRadio #hrStop{color:#f87171}
+@media(max-width:600px){#hdrRadio #hrName{max-width:90px}}
+body.radioOn:not(.inRadio) #radioBar{display:none}
 #radioBar #rbStar.on{color:#facc15}
 #rbVol{width:90px;padding:0;accent-color:var(--accent)}
 .eq{display:flex;align-items:flex-end;gap:2px;height:16px}
@@ -460,8 +469,8 @@ body.tv .sr-it,body.tv .mvp-it{scroll-margin:40px}
 .eq.paused i{animation:none;height:4px;background:#64748b}
 @keyframes eq{50%{height:16px}}
 .rcard .eq{display:none}.rcard.on .eq{display:flex}
-body.radioOn.mini #playerWrap{bottom:96px}
-body.radioOn #toast{bottom:96px}
+body.radioOn.inRadio.mini #playerWrap{bottom:96px}
+body.radioOn.inRadio #toast{bottom:96px}
 body.tv .rcard:focus{outline:2px solid var(--accent);outline-offset:-2px;box-shadow:0 0 0 4px rgba(59,130,246,.3)}
 body.tv .rcard{scroll-margin:30px}
 
@@ -757,7 +766,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 3 Dec 2026 (a)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 14 Dec 2026 (a)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -781,6 +790,12 @@ body.tv .hlpB{font-size:17px}
       <button id="tabHelp">Help</button>
     </div>
     <div class="grow"></div>
+    <div id="hdrRadio" class="hidden" role="group" aria-label="Radio">
+      <span class="eq" id="hrEq"><i></i><i></i><i></i></span>
+      <button id="hrName" class="ellip" title="Open the radio"></button>
+      <button id="hrPlay" title="Play / pause">⏸</button>
+      <button id="hrStop" title="Stop the radio">■</button>
+    </div>
     <input id="search" type="search" placeholder="Search everything…" autocomplete="off" enterkeyhint="search">
     <button id="btnMic" class="hidden" title="Voice search">🎤</button>
     <button id="btnProfile" class="avatar" title="Profiles">M</button>
@@ -2903,6 +2918,7 @@ async function switchView(v, opts = {}) {
   if (S.view === 'multi' && v !== 'multi') mvStopAll();
   if (v === 'multi' && S.playing) stopPlayback();
   S.view = v;
+  document.body.classList.toggle('inRadio', v === 'radio');
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('#viewHome').classList.toggle('hidden', v !== 'home');
   $('#viewSearch').classList.toggle('hidden', v !== 'search');
@@ -5199,7 +5215,7 @@ function radioStop(keepBar) {
   if (radio.hls) { try { radio.hls.destroy(); } catch {} radio.hls = null; }
   radioAudio.pause(); radioAudio.removeAttribute('src'); try { radioAudio.load(); } catch {}
   if (!keepBar) {
-    radio.cur = null; $('#radioBar').classList.add('hidden'); document.body.classList.remove('radioOn', 'podOn');
+    radio.cur = null; $('#radioBar').classList.add('hidden'); document.body.classList.remove('radioOn', 'podOn'); hdrRadioUpdate();
     if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = null; } catch {}
   }
   if (S.view === 'radio') radioRender();
@@ -5207,6 +5223,7 @@ function radioStop(keepBar) {
 function radioBarUpdate() {
   const st = radio.cur, bar = $('#radioBar');
   document.body.classList.toggle('radioOn', !!st);
+  hdrRadioUpdate();
   if (!st) { bar.classList.add('hidden'); return; }
   bar.classList.remove('hidden');
   $('#rbLogo').innerHTML = logoHtml(st);
@@ -5219,6 +5236,19 @@ function radioBarUpdate() {
 }
 $('#rbPlay').addEventListener('click', () => { if (!radio.cur) return; if (radio.cur.pod) return void (radioAudio.paused ? radioAudio.play() : radioAudio.pause()); radioAudio.paused ? (radioAudio.getAttribute('src') || radio.hls ? radioAudio.play() : radioPlay(radio.cur)) : radioAudio.pause(); });
 $('#rbStop').addEventListener('click', () => radioStop());
+function hdrRadioUpdate() {
+  const st = radio.cur, h = $('#hdrRadio'); if (!h) return;
+  if (!st) { h.classList.add('hidden'); return; }
+  h.classList.remove('hidden');
+  $('#hrName').textContent = st.name || 'Radio';
+  $('#hrName').title = (st.pod ? 'Podcast: ' : 'Radio: ') + (st.name || '') + ' (open)';
+  $('#hrPlay').textContent = radioAudio.paused ? '▶' : '⏸';
+  $('#hrEq').classList.toggle('paused', radioAudio.paused);
+}
+$('#hrPlay').addEventListener('click', e => { e.stopPropagation(); $('#rbPlay').click(); setTimeout(hdrRadioUpdate, 50); });
+$('#hrStop').addEventListener('click', e => { e.stopPropagation(); radioStop(); hdrRadioUpdate(); });
+$('#hrName').addEventListener('click', e => { e.stopPropagation(); switchView('radio'); });
+['play', 'pause', 'playing'].forEach(ev => radioAudio.addEventListener(ev, hdrRadioUpdate));
 $('#rbStar').addEventListener('click', () => { if (radio.cur) toggleRadioFav(radio.cur); });
 $('#rbVol').addEventListener('input', e => volSet(+e.target.value, $('#radioBar')));
 $('#rbOpen').addEventListener('click', () => switchView('radio'));
@@ -7080,13 +7110,59 @@ async function downloadItem(it) {
    ========================================================= */
 const POD = { feed: null };
 function podSubs() { return getStore('pods', []); }
+// Podcast directories: Apple Podcasts first, fyyd.de as a second provider (search results are merged; if Apple's
+// chart can't be reached, fyyd's popular list is shown instead). Every request tries directly, then through
+// Onesie's own proxy (on the Mac / in the app) if that fails or is slow, and the chart is kept for a day.
+async function podGet(url, opt = {}) {
+  const raw = !!opt.raw, host = new URL(url).host;
+  const go = async (u, ms) => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    try { const r = await fetch(u, { signal: ctl.signal }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { http: r.status }); return raw ? await r.arrayBuffer() : await r.json(); }
+    finally { clearTimeout(t); }
+  };
+  if (!dbProxyHosts.has(host) || !S.proxyAvailable) {
+    try { return await go(url, S.proxyAvailable ? (opt.quick || 8000) : (opt.timeout || 20000)); }
+    catch (e) { if (!S.proxyAvailable || (e.http && e.http < 500 && e.http !== 403 && e.http !== 429)) throw e; dbProxyHosts.add(host); }
+  }
+  try { return await go('/proxy?url=' + enc(url), opt.timeout || 20000); }
+  catch (e) { await new Promise(r => setTimeout(r, 800)); return go('/proxy?url=' + enc(url), opt.timeout || 20000); }   // one more go
+}
+const podKey = p => String(p.feedUrl || '').replace(/^https?:\/\//, '').replace(/\/$/, '').toLowerCase() || String(p.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+async function podSearchApple(q) {
+  const d = await podGet(`https://itunes.apple.com/search?media=podcast&country=GB&limit=30&term=${enc(q)}`);
+  return (d.results || []).filter(r => r.feedUrl).map(r => ({ feedUrl: r.feedUrl, name: r.collectionName, artist: r.artistName, img: r.artworkUrl600 || r.artworkUrl100 || '', from: 'Apple' }));
+}
+async function podSearchFyyd(q) {
+  const d = await podGet(`https://api.fyyd.de/0.2/search/podcast?title=${enc(q)}&count=30`);
+  return (d.data || []).filter(r => r.xmlURL).map(r => ({ feedUrl: r.xmlURL, name: r.title, artist: r.author || '', img: r.imgURL || r.layoutImageURL || '', from: 'fyyd' }));
+}
 async function podSearchApi(q) {
-  const d = await dbGet(`https://itunes.apple.com/search?media=podcast&country=GB&limit=30&term=${enc(q)}`);
-  return (d.results || []).filter(r => r.feedUrl);
+  const [a, f] = await Promise.allSettled([podSearchApple(q), podSearchFyyd(q)]);
+  if (a.status === 'rejected' && f.status === 'rejected') throw a.reason;
+  const seen = new Set(), out = [];
+  const add = l => l.forEach(p => { const k = podKey(p), n = String(p.name || '').toLowerCase().trim(); if (seen.has(k) || seen.has(n)) return; seen.add(k); seen.add(n); out.push(p); });
+  add(a.status === 'fulfilled' ? a.value : []);
+  add(f.status === 'fulfilled' ? f.value : []);
+  return out.slice(0, 50);
 }
 async function podTop() {
-  const d = await dbGet('https://rss.applemarketingtools.com/api/v2/gb/podcasts/top/40/podcasts.json');
-  return ((d.feed || {}).results || []).map(r => ({ appleId: r.id, name: r.name, artist: r.artistName, img: String(r.artworkUrl100 || '').replace('100x100', '400x400') }));
+  const c = LS.get('xp.podtop', null);
+  if (c && c.list && c.list.length && Date.now() - c.t < 12 * 3600e3) return c.list;
+  try {
+    const d = await podGet('https://rss.applemarketingtools.com/api/v2/gb/podcasts/top/40/podcasts.json');
+    const l = ((d.feed || {}).results || []).map(r => ({ appleId: r.id, name: r.name, artist: r.artistName, img: String(r.artworkUrl100 || '').replace('100x100', '400x400') }));
+    if (!l.length) throw new Error('empty chart');
+    LS.set('xp.podtop', { t: Date.now(), list: l, title: 'Top podcasts in the UK' });
+    return l;
+  } catch (e) {
+    try {   // second provider
+      const d = await podGet('https://api.fyyd.de/0.2/feature/podcast/hot?count=40&language=en');
+      const l = (d.data || []).filter(r => r.xmlURL).map(r => ({ feedUrl: r.xmlURL, name: r.title, artist: r.author || '', img: r.imgURL || '' }));
+      if (l.length) { LS.set('xp.podtop', { t: Date.now() - 10 * 3600e3, list: l, title: 'Popular podcasts' }); return l; }
+    } catch {}
+    if (c && c.list && c.list.length) return c.list;          // an older copy beats nothing
+    throw e;
+  }
 }
 function podCard(p) { return `<button class="rcard podc" data-pod="${esc(JSON.stringify({ feedUrl: p.feedUrl || '', appleId: p.appleId || '', name: p.name, img: p.img }))}"><span class="rlogo">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" onerror="this.remove()">` : '🎙'}</span><span class="grow" style="min-width:0;text-align:left"><b class="ellip" style="display:block">${esc(p.name)}</b><span class="muted ellip" style="display:block;font-size:12px">${esc(p.artist || 'Podcast')}</span></span></button>`; }
 async function podLoad(mode, q) {
@@ -7099,13 +7175,17 @@ async function podLoad(mode, q) {
   try {
     if (mode === 'podsearch') {
       const l = await podSearchApi(q); if (seq !== podLoad.seq) return;
-      grid.innerHTML = l.map(r => podCard({ feedUrl: r.feedUrl, name: r.collectionName, artist: r.artistName, img: r.artworkUrl600 || r.artworkUrl100 })).join('');
+      grid.innerHTML = l.map(podCard).join('');
       note.textContent = l.length ? `Podcasts matching “${q}”` : `No podcasts found for “${q}”.`;
     } else {
       const subs = podSubs();
+      // your own podcasts show straight away; the chart fills in when it arrives
+      grid.innerHTML = subs.length ? `<h3 class="podH">Your podcasts</h3>${subs.map(podCard).join('')}` : '';
       const top = await podTop().catch(() => []); if (seq !== podLoad.seq) return;
-      grid.innerHTML = (subs.length ? `<h3 class="podH">Your podcasts</h3>${subs.map(podCard).join('')}` : '') + (top.length ? `<h3 class="podH">Top podcasts in the UK</h3>${top.map(podCard).join('')}` : '');
-      note.textContent = top.length || subs.length ? 'Search above to find any podcast.' : 'Couldn\'t load the podcast chart. Search above to find a podcast.';
+      const title = (LS.get('xp.podtop', {}) || {}).title || 'Top podcasts in the UK';
+      if (top.length) grid.insertAdjacentHTML('beforeend', `<h3 class="podH">${esc(title)}</h3>${top.map(podCard).join('')}`);
+      note.innerHTML = top.length || subs.length ? 'Search above to find any podcast.' : 'Couldn\'t reach the podcast directories just now. <button id="podRetry">Try again</button> or search above.';
+      const rb = $('#podRetry'); if (rb) rb.onclick = () => podLoad('pod');
     }
     if (TV.on) tvTabindex(grid);
   } catch (e) { if (seq === podLoad.seq) note.textContent = 'Couldn\'t load podcasts: ' + e.message; }
@@ -7122,9 +7202,10 @@ async function podOpen(p) {
   const grid = $('#radioGrid'), note = $('#radioNote');
   grid.innerHTML = ''; note.textContent = 'Loading episodes…';
   try {
-    if (!p.feedUrl && p.appleId) { const d = await dbGet(`https://itunes.apple.com/lookup?id=${enc(p.appleId)}`); p.feedUrl = ((d.results || [])[0] || {}).feedUrl; }
+    if (!p.feedUrl && p.appleId) { const d = await podGet(`https://itunes.apple.com/lookup?id=${enc(p.appleId)}`); p.feedUrl = ((d.results || [])[0] || {}).feedUrl; }
+    if (!p.feedUrl && p.name) { const f = await podSearchFyyd(p.name).catch(() => []); const m = f.find(x => x.name.toLowerCase() === p.name.toLowerCase()) || f[0]; if (m) p.feedUrl = m.feedUrl; }
     if (!p.feedUrl) throw new Error('This podcast has no public feed');
-    const buf = await dbGet(p.feedUrl, { raw: true, timeout: 20000 });
+    const buf = await podGet(p.feedUrl, { raw: true, timeout: 25000, quick: 9000 });
     const xml = new DOMParser().parseFromString(new TextDecoder('utf-8').decode(buf), 'text/xml');
     const ch = xml.querySelector('channel'); if (!ch) throw new Error('Not a podcast feed');
     const txt = (el, sel) => { const x = el.querySelector(sel); return x ? x.textContent.trim() : ''; };
@@ -7134,7 +7215,11 @@ async function podOpen(p) {
     feed.eps = [...ch.querySelectorAll('item')].slice(0, 150).map(it => { const enc_ = it.querySelector('enclosure'); return enc_ && enc_.getAttribute('url') ? { guid: txt(it, 'guid') || enc_.getAttribute('url'), title: txt(it, 'title'), date: txt(it, 'pubDate'), url: enc_.getAttribute('url'), dur: itDur(it), img: itImg(it), desc: txt(it, 'description').replace(/<[^>]+>/g, '').slice(0, 220) } : null; }).filter(Boolean);
     POD.feed = feed;
     podRenderFeed();
-  } catch (e) { note.textContent = 'Couldn\'t open this podcast: ' + e.message; grid.innerHTML = '<button id="podBack">‹ Back to podcasts</button>'; }
+  } catch (e) {
+    note.textContent = 'Couldn\'t open this podcast: ' + (e.name === 'AbortError' ? 'it took too long to answer' : e.message);
+    grid.innerHTML = '<button id="podBack">‹ Back to podcasts</button> <button id="podAgain">Try again</button>';
+    $('#podAgain').onclick = ev => { ev.stopPropagation(); podOpen(p); };
+  }
 }
 function podRenderFeed() {
   const f = POD.feed; if (!f) return;
