@@ -358,39 +358,6 @@ public class MainActivity extends Activity {
                     if ("play".equals(in.optString("cmd"))) runOnUiThread(this::askNotificationPermission);   // the "playing" notification keeps it going
                     AudioService.command(getApplicationContext(), in);
                     break;
-                case "spotify":           // Spotify's web player / YouTube's site inside the app (WebAppActivity)
-                case "youtube":
-                    runOnUiThread(() -> {
-                        try { WebAppActivity.open(this, cmd); askNotificationPermission(); }
-                        catch (Exception e) { openExternal("youtube".equals(cmd) ? WebAppActivity.YT_URL : WebAppActivity.URL); }   // couldn't open it inside: use the browser
-                    });
-                    break;
-                case "vault": {           // saved sign-ins (this device only): Settings lists / deletes them, turns them on or off
-                    String vc = in.optString("cmd");
-                    if ("delete".equals(vc)) Vault.delete(this, in.optString("site"));
-                    if ("on".equals(vc)) Vault.setEnabled(this, in.optBoolean("on", true));
-                    if ("export".equals(vc)) {    // for a settings file the person is saving (the page encrypts it with their password)
-                        org.json.JSONArray all = new org.json.JSONArray();
-                        org.json.JSONArray l = Vault.list(this);
-                        for (int i = 0; i < l.length(); i++) {
-                            String site = l.optJSONObject(i).optString("site");
-                            JSONObject c = Vault.get(this, site);
-                            if (c != null) all.put(c.put("site", site));
-                        }
-                        out.put("export", all);
-                    }
-                    if ("import".equals(vc)) {
-                        org.json.JSONArray l = in.optJSONArray("items");
-                        int n = 0;
-                        for (int i = 0; l != null && i < l.length(); i++) {
-                            JSONObject c = l.optJSONObject(i);
-                            if (c != null && Vault.save(this, c.optString("site"), c.optString("user"), c.optString("pass"), c.optString("url"))) n++;
-                        }
-                        out.put("imported", n);
-                    }
-                    out.put("on", Vault.enabled(this)).put("items", Vault.list(this));
-                    break;
-                }
                 case "fullscreen":        // Settings → Full screen when Onesie opens
                     appFull = in.optBoolean("on", true);
                     runOnUiThread(this::applyAppFull);

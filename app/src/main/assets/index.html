@@ -320,7 +320,7 @@ body.tv .cu-it{scroll-margin:40px 0 10px}
 .htile:hover .hl,.htile:focus .hl,.htile:focus-visible .hl{opacity:1;transform:translate(-50%,0)}
 .htile b{display:block;font-size:15px}
 .htile small{display:block;font-size:12px;opacity:.8;margin-top:1px;font-weight:500}
-.t-spotify{background:#123d22;border-color:#1d6035}.t-youtube{background:#4a1515;border-color:#702020}.t-debrid{background:#3b2a0e;border-color:#5f4516}.t-rec{background:#4a1630;border-color:#6e2147}
+.t-debrid{background:#3b2a0e;border-color:#5f4516}.t-rec{background:#4a1630;border-color:#6e2147}
 .htile:hover,.htile:focus-visible{border-color:#f8fafc;transform:translateY(-2px);box-shadow:0 0 0 2px #f8fafc,0 16px 36px rgba(0,0,0,.45);outline:none}
 body.tv .htile:focus{outline:none;transform:scale(1.05);box-shadow:0 0 0 3px #f8fafc,0 18px 40px rgba(0,0,0,.5)}
 .t-live{background:#1d3a6e;border-color:#2f5597}.t-guide{background:#2c2257;border-color:#43358a}.t-vod{background:#4a1f24;border-color:#6e2e35}
@@ -766,7 +766,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 14 Dec 2026 (b)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 14 Dec 2026 (c)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -924,10 +924,7 @@ body.tv .hlpB{font-size:17px}
 
 <script>
 'use strict';
-// Mac app: Spotify / YouTube open in their own Onesie window by loading Onesie with #spotify / #youtube, which goes
-// straight to the site (works with every version of the Mac window: it opens Onesie's own addresses in a new Onesie window).
-if (location.hash === '#spotify') location.replace('https://open.spotify.com/');
-if (location.hash === '#youtube') location.replace('https://www.youtube.com/');
+
 /* =========================================================
    Onesie — single-file all-in-one media player
    Live TV · EPG (now/next, per-channel schedule, grid guide)
@@ -2077,23 +2074,6 @@ function plog(kind, it, detail, player) {
   } catch {}
 }
 window.xpLog = j => { try { const o = typeof j === 'string' ? JSON.parse(j) : j; plog(o.kind || 'info', S.playing, o.detail, o.player); } catch {} };
-/* Saved sign-ins (Android app): the app keeps them, encrypted, on this device only. This page only ever sees
-   which sites have one and the user name, never a password. */
-async function vaultOpen(cmd) {
-  let v; try { v = await nat('vault', cmd || { cmd: 'list' }); } catch { return toast('Couldn\'t open saved sign-ins'); }
-  const names = { spotify: 'Spotify', youtube: 'YouTube' };
-  const when = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  openModal(`<div class="pad" style="padding:22px;max-width:560px"><h2 style="margin:0 0 4px">🔑 Saved sign-ins</h2>
-    <div class="muted" style="font-size:13px;line-height:1.45">Kept on this device only, encrypted with a key that can't leave it. Never in the cloud, never in backups, never synced to your other devices. When you sign in to Spotify or YouTube in Onesie, it offers to save the details; press 🔑 at the top of the screen to sign in with them.</div>
-    <div class="row" style="align-items:center;margin-top:14px"><span style="flex:1">Offer to save sign-ins</span><button id="vOn">${v.on ? 'On' : 'Off'}</button></div>
-    <div style="margin-top:12px">${(v.items || []).length ? v.items.map(i => `<div class="row" style="align-items:center;padding:8px 0;border-top:1px solid var(--edge)"><span style="flex:1"><b>${esc(names[i.site] || i.site)}</b><br><span class="muted" style="font-size:12px">${esc(i.user)} · saved ${esc(when(i.t))}</span></span><button data-vdel="${esc(i.site)}">Delete</button></div>`).join('')
-      : '<div class="muted" style="font-size:13px">Nothing saved yet.</div>'}</div>
-    <div class="row" style="margin-top:16px;gap:10px;justify-content:flex-end">${(v.items || []).length ? '<button id="vDelAll">Delete all</button>' : ''}<button class="primary" id="vDone">Done</button></div></div>`);
-  $('#vOn').onclick = () => vaultOpen({ cmd: 'on', on: !v.on });
-  $$('[data-vdel]').forEach(b => b.onclick = () => vaultOpen({ cmd: 'delete', site: b.dataset.vdel }));
-  if ($('#vDelAll')) $('#vDelAll').onclick = async () => { if (await askYes('Delete all saved sign-ins on this device?', 'Delete all')) vaultOpen({ cmd: 'delete', site: '' }); };
-  $('#vDone').onclick = () => closeModal();
-}
 function plogOpen() {
   const l = LS.get('xp.plog', []), icon = { error: '⚠️', switch: '↪️', info: '↻' };
   const fmt = t => { const d = new Date(t); return FMT_D.format(d) + ' ' + FMT_T.format(d); };
@@ -3045,8 +3025,6 @@ function openSettings() {
     <h3 style="margin:22px 0 0">👤 Onesie account</h3>
     <div class="muted" style="font-size:12px">One account for all your devices. Sign in on a new phone, TV or computer and choose what to copy across: TV logins, settings, profiles, favourites, history, Debrid, Trakt and My Media. It's kept on your ${HOST()}.</div>
     <div id="sPga" style="margin-top:8px"></div>
-    ${IS_APP ? `<h3 style="margin:22px 0 0">🔑 Saved sign-ins</h3>
-    <div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="font-size:13px;flex:1">Spotify and YouTube user names and passwords, kept on this device only: encrypted, never in the cloud and never synced. Press 🔑 at the top of Spotify or YouTube to sign in.</span><button id="sVault">Manage</button></div>` : ''}
     <h3 style="margin:22px 0 0">Playback problems</h3>
     <div class="row" style="align-items:center;margin-top:8px"><span class="muted" style="font-size:13px;flex:1">Streams on this device that failed, switched player or reconnected.</span><button id="sPlog">Show (${LS.get('xp.plog', []).length})</button></div>
     <h3 style="margin:22px 0 0">Sync between devices</h3>
@@ -3112,7 +3090,6 @@ function openSettings() {
   $('#sTheme').onchange = themeLive; $('#sBg').onchange = themeLive;
   if ($('#sAfx')) $('#sAfx').onclick = () => afxOffer(true);
   $('#sPlog').onclick = () => plogOpen();
-  if ($('#sVault')) $('#sVault').onclick = () => vaultOpen();
   $('#sSyncNow').onclick = async () => {
     $('#sSyncState').textContent = 'Syncing…';
     const codeErr = await syncSaveForm();
@@ -4010,7 +3987,7 @@ async function pgaSettings(box) {
 /* ----- settings file: save to disk, import on another device ----- */
 // The file is locked with a password you choose (AES-256, key from your password via PBKDF2), because it can hold
 // your TV logins, Debrid keys and saved sign-ins. Pick what goes in when saving, and what to take when importing.
-const SF_CATS = () => PGA_CATS.concat(IS_APP ? [['signins', '🔐 Saved sign-ins', 'Spotify / YouTube user names and passwords saved on this device']] : []);
+const SF_CATS = () => PGA_CATS;
 const sfB64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const sfBin = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 async function sfKey(pass, salt) {
@@ -4043,8 +4020,6 @@ const sfCatList = (cats, have) => `<div style="margin:12px 0;display:grid;gap:8p
 async function exportBackup() {
   const have = {}, data = {};
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), c = pgaCat(k); if (c) { data[k] = localStorage.getItem(k); have[c] = (have[c] || 0) + 1; } }
-  let signins = [];
-  if (IS_APP) try { signins = (await nat('vault', { cmd: 'export' })).export || []; if (signins.length) have.signins = signins.length; } catch {}
   openModal(`<div class="pad" style="padding:22px;max-width:560px"><h2 style="margin:0 0 4px">💾 Save settings to a file</h2>
     <div class="muted" style="font-size:13px;line-height:1.45">Choose what to put in the file. You can import it on any Onesie: another phone, TV, Mac or computer. It stays wherever you save it; nothing goes online.</div>
     ${sfCatList(SF_CATS(), have)}
@@ -4063,7 +4038,7 @@ async function exportBackup() {
     $('#sfGo').disabled = true; $('#sfErr').textContent = 'Locking the file…';
     try {
       const keep = {}; for (const [k, v] of Object.entries(data)) if (cats.includes(pgaCat(k))) keep[k] = v;
-      const file = await sfLock({ cats, data: keep, signins: cats.includes('signins') ? signins : [] }, pass);
+      const file = await sfLock({ cats, data: keep }, pass);
       closeModal();
       await sfSaveBytes(`Onesie-settings-${new Date().toISOString().slice(0, 10)}.onesie`, JSON.stringify(file));
     } catch (e) { $('#sfErr').textContent = 'Couldn\'t make the file: ' + (e.message || e); $('#sfGo').disabled = false; }
@@ -4081,7 +4056,7 @@ function importBackup() {
   $('#bkFile').onchange = async e => { const f = e.target.files[0]; if (f) { $('#bkTxt').value = await f.text(); $('#bkGo').click(); } };
   $('#bkGo').onclick = () => {
     let f; try { f = JSON.parse($('#bkTxt').value); } catch { return void ($('#sfErr').textContent = 'That isn\'t a Onesie settings file.'); }
-    if (f.app === 'xtream-player' && f.data) return sfChoose({ data: f.data, signins: [] });          // older, unlocked backup
+    if (f.app === 'xtream-player' && f.data) return sfChoose({ data: f.data });          // older, unlocked backup
     if (f.app !== 'pangaze-settings' || !f.data) return void ($('#sfErr').textContent = 'That isn\'t a Onesie settings file.');
     openModal(`<div class="pad" style="padding:22px;max-width:480px"><h2 style="margin:0 0 4px">🔒 Unlock the file</h2>
       <div class="muted" style="font-size:13px">Saved ${f.created ? new Date(f.created).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''}${f.from ? ' on ' + esc(f.from) : ''}. Type the password it was saved with.</div>
@@ -4103,15 +4078,12 @@ function importBackup() {
 function sfChoose(c) {
   const have = {};
   for (const k of Object.keys(c.data || {})) { const cat = pgaCat(k); if (cat) have[cat] = (have[cat] || 0) + 1; }
-  if ((c.signins || []).length) have.signins = c.signins.length;
   const cats = SF_CATS();
-  if (!IS_APP && have.signins) cats.push(['signins', '🔐 Saved sign-ins', 'Only the Android app can use these']);
   openModal(`<div class="pad" style="padding:22px;max-width:560px"><h2 style="margin:0 0 4px">📂 Choose what to import</h2>
     <div class="muted" style="font-size:13px">Anything you tick replaces what's on this device. This device's own TV mode and connection choices are kept.</div>
     ${sfCatList(cats, have)}
     <div id="sfErr" style="color:#f87171;font-size:13px;min-height:18px"></div>
     <div class="row" style="gap:10px"><button class="primary" id="sfIn">📂 Import</button><button class="ghost" id="sfNo">Cancel</button></div></div>`);
-  if (!IS_APP) { const x = $('[data-sf="signins"]'); if (x) { x.checked = false; x.disabled = true; } }
   $('#sfNo').onclick = closeModal;
   $('#sfIn').onclick = async () => {
     const pick = $$('[data-sf]').filter(x => x.checked).map(x => x.dataset.sf);
@@ -4123,7 +4095,6 @@ function sfChoose(c) {
       if (k === 'xp.settings') try { const mine = JSON.parse(localStorage.getItem(k) || '{}'), theirs = JSON.parse(v); for (const d of ['tvMode', 'tvScale', 'forceProxy']) if (d in mine) theirs[d] = mine[d]; else delete theirs[d]; v = JSON.stringify(theirs); } catch {}
       try { localStorage.setItem(k, v); pgaTouch(k); n++; } catch {}
     }
-    if (pick.includes('signins') && IS_APP && (c.signins || []).length) try { n += (await nat('vault', { cmd: 'import', items: c.signins })).imported || 0; } catch {}
     closeModal();
     toast(`✅ Imported ${n} item${n === 1 ? '' : 's'}. Restarting Onesie…`, 3000);
     setTimeout(() => location.reload(), 1200);
@@ -4360,34 +4331,8 @@ const HICON = {
   vod: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4', series: 'M3 8h14v11H3zM7 4h14v11',
   multi: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', radio: 'M4 9h16v11H4zM7 9l10-5M7 13h4M7 16h4M16 14.5h.01',
   debrid: 'M13 2 4 14h7l-1 8 9-12h-7z', media: 'M3 6h7l2 2h9v11H3zM10 12l4 2.5-4 2.5z',
-  rec: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
-  spotify: 'M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
-  youtube: 'M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM10 9l5 3-5 3z'
+  rec: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z'
 };
-// Spotify's web player and YouTube: in the Android app a full-screen screen sized to the device (keeps playing in the
-// background, earphone buttons work); in the Mac app their own Onesie window; in a browser a new tab.
-const WEBSITES = { spotify: ['Spotify', 'https://open.spotify.com/'], youtube: ['YouTube', 'https://www.youtube.com/'] };
-function openSite(k) {
-  const w = WEBSITES[k]; if (!w) return;
-  if (radio.cur) radioStop();
-  if (S.playing) stopPlayback();
-  if (IS_APP) return void nat(k).catch(() => toast('Couldn\'t open ' + w[0]));
-  if (IS_MAC_APP) {
-    // newer Mac window: the same window, with a "‹ Onesie" bar to come back; older one: its own window
-    if (/PanGazeMac\/([2-9]|\d\d)/.test(navigator.userAgent)) return void window.webkit.messageHandlers.pg.postMessage(JSON.stringify({ cmd: 'site', name: k }));
-    toast('Run the Onesie Mac installer again to open ' + w[0] + ' in this window', 5000);
-    return void window.open(location.origin + '/#' + k);
-  }
-  location.href = w[1];          // a browser: the same tab (the browser's Back button returns to Onesie)
-}
-// even rows: as few rows as fit, with the tiles shared out equally (e.g. on a phone 10 = 5 + 5, 8 = 4 + 4, 7 = 4 + 3)
-function tileCols(n) {
-  const w = ($('#homeWrap') && $('#homeWrap').clientWidth) || innerWidth;
-  const max = innerWidth <= 600 ? 5 : Math.max(3, Math.floor((w + 14) / (78 + 14)));
-  const rows = Math.ceil(n / max);
-  return Math.ceil(n / rows);
-}
-addEventListener('resize', () => { const n = $('#homeWrap .hTiles'); if (n) n.style.setProperty('--cols', tileCols(n.children.length)); });
 function homeTiles() {
   const xc = S.acc.type !== 'm3u', kids = kidsOn();
   const nLive = visibleLive(S.live || []).length, nRadio = radioFavs().length;
@@ -4400,9 +4345,7 @@ function homeTiles() {
     ['radio', 'Radio', nRadio ? nRadio + ' favourite' + (nRadio === 1 ? '' : 's') : 'Stations worldwide'],
     kids ? null : ['debrid', 'Debrid', 'Films and shows'],
     ['media', 'My Media', 'Your own videos'],
-    S.rec && !kids ? ['rec', 'Recordings', 'Recorded programmes'] : null,
-    kids ? null : ['spotify', 'Spotify', 'Web player'],
-    kids ? null : ['youtube', 'YouTube', 'Videos']
+    S.rec && !kids ? ['rec', 'Recordings', 'Recorded programmes'] : null
   ].filter(Boolean);
   // small icon tiles: the name pops out underneath when one is focused or hovered (phones show it always)
   return `<nav class="hTiles" aria-label="Sections" style="--cols:${tileCols(t.length)}">${t.map(([v, label, sub]) => `<button class="htile t-${v}" data-go="${v}" aria-label="${esc(label)}: ${esc(sub)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HICON[v]}"/></svg><span class="hl"><b>${label}</b><small>${sub}</small></span></button>`).join('')}</nav>`;
@@ -4501,7 +4444,6 @@ function renderHome() {
 $('#homeWrap').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'vpnPill') { await vpnCheck(true); return toast((VPN.on ? '🟢 ' : '🔴 ') + b.title + (VPN.on == null ? '' : VPN.on ? '' : '. Your provider sees your home internet address.'), 4000); }
-  if (WEBSITES[b.dataset.go]) return openSite(b.dataset.go);
   if (b.dataset.go) return switchView(b.dataset.go);
   if (b.dataset.ch) { const ch = S.liveById.get(+b.dataset.ch); if (ch) { switchView('live'); playChannel(ch); } return; }
   if (b.dataset.rem) { const r = reminders().find(x => x.id === b.dataset.rem); if (!r) return; if (r.start <= nowS()) return remWatch(r); const ch = S.liveById.get(+r.sid); const p = ch && (await getFullEpg(ch.stream_id)).find(x => x.start === r.start); if (p) progModal(ch, p); return; }

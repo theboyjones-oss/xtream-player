@@ -96,28 +96,8 @@
                 android:value="Records TV programmes the user scheduled" />
         </service>
 
-        <activity
-            android:name=".WebAppActivity"
-            android:label="Spotify"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity="org.xtreamplayer.app.spotify"
-            android:theme="@style/AppTheme"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density" />
 
-        <activity
-            android:name=".YouTubeActivity"
-            android:label="YouTube"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity="org.xtreamplayer.app.youtube"
-            android:theme="@style/AppTheme"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density" />
 
-        <service
-            android:name=".WebAppService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
 
         <!-- Android Auto: Onesie shows up as a media (sound) app in the car -->
         <meta-data
