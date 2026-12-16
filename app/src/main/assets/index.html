@@ -766,7 +766,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 14 Dec 2026 (d)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 16 Dec 2026</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1047,7 +1047,12 @@ const S = {
   epgShort: new Map(), epgFull: new Map(), epgData: new Map(), profile: null,
   sched: null, schedDay: null,
   guideCat: null, guideDay: null,
-  settings: Object.assign({}, DEFAULT_SETTINGS, LS.get('xp.settings', {}))
+  settings: (() => {
+    const st = Object.assign({}, DEFAULT_SETTINGS, LS.get('xp.settings', {}));
+    // Dec 2026: the app player now uses MPV for everything by default (the same engine as VyseTV)
+    if (!st.engineV) { if (st.engine !== 'exo') st.engine = 'mpv'; st.engineV = 2; try { LS.set('xp.settings', st); } catch {} }
+    return st;
+  })()
 };
 const video = $('#video');
 { const tb = $('#tabs'), te = () => tb.classList.toggle('atEnd', tb.scrollLeft + tb.clientWidth >= tb.scrollWidth - 4); tb.addEventListener('scroll', te, { passive: true }); addEventListener('resize', te); setTimeout(te, 0); }
@@ -2980,9 +2985,17 @@ function openSettings() {
         <option value="all" ${st.player === 'all' ? 'selected' : ''}>App player for everything, including live TV</option>
         <option value="web" ${st.player === 'web' ? 'selected' : ''}>Web player (as before)</option></select></div>
       <div><label>App player engine</label><select id="sEngine">
-        <option value="auto" ${(st.engine || 'auto') === 'auto' ? 'selected' : ''}>ExoPlayer, switching to MPV when a file won't play</option>
-        <option value="mpv" ${st.engine === 'mpv' ? 'selected' : ''}>MPV for everything (plays almost any format)</option>
-        <option value="exo" ${st.engine === 'exo' ? 'selected' : ''}>ExoPlayer only</option></select></div>` : ''}
+        <option value="mpv" ${(st.engine || 'mpv') === 'mpv' ? 'selected' : ''}>MPV for everything (the VyseTV player: plays almost any file)</option>
+        <option value="auto" ${st.engine === 'auto' ? 'selected' : ''}>ExoPlayer, switching to MPV when a file won't play</option>
+        <option value="exo" ${st.engine === 'exo' ? 'selected' : ''}>ExoPlayer only</option></select></div>
+      <div><label>MPV picture</label><select id="sMpvOut">
+        <option value="gpu" ${st.mpvOut !== 'direct' ? 'selected' : ''}>Standard (subtitles drawn by MPV)</option>
+        <option value="direct" ${st.mpvOut === 'direct' ? 'selected' : ''}>Direct to TV: real HDR, smoothest 4K (no subtitles)</option></select></div>
+      <div><label>Surround sound to a soundbar or amplifier</label><select id="sPass">
+        <option value="" ${!st.passthrough ? 'selected' : ''}>Off (the TV mixes the sound)</option>
+        <option value="ac3,eac3" ${st.passthrough === 'ac3,eac3' ? 'selected' : ''}>Dolby Digital and Dolby Digital Plus</option>
+        <option value="ac3,eac3,dts" ${st.passthrough === 'ac3,eac3,dts' ? 'selected' : ''}>Dolby and DTS</option>
+        <option value="ac3,eac3,dts,dts-hd,truehd" ${st.passthrough === 'ac3,eac3,dts,dts-hd,truehd' ? 'selected' : ''}>Everything, including TrueHD, DTS-HD and Atmos</option></select></div>` : ''}
       <div><label>Use local proxy</label><select id="sProxy">
         <option value="auto" ${st.forceProxy === 'auto' ? 'selected' : ''}>Automatic</option>
         <option value="on" ${st.forceProxy === 'on' ? 'selected' : ''}>Always</option>
@@ -3067,7 +3080,7 @@ function openSettings() {
   $('#sSave').onclick = async () => {
     Object.assign(S.settings, {
       format: $('#sFormat').value, buffer: $('#sBuffer').value, matchFps: $('#sFps') ? $('#sFps').value === '1' : S.settings.matchFps, forceProxy: $('#sProxy').value, catchStyle: $('#sStyle').value, catchTz: $('#sTz').value,
-      catchOffset: parseFloat($('#sOffset').value) || 0, tvMode: $('#sTv').value, tvScale: $('#sTvScale').value, theme: $('#sTheme').value, palette: $('#sPalette').value, fullscreen: $('#sFs') ? $('#sFs').value : (S.settings.fullscreen || 'auto'), bg: $('#sBg').value, player: $('#sPlayer') ? $('#sPlayer').value : (S.settings.player || 'films'), engine: $('#sEngine') ? $('#sEngine').value : (S.settings.engine || 'auto'), padPre: Math.max(0, parseFloat($('#sPre').value) || 0), padPost: Math.max(0, parseFloat($('#sPost').value) || 0)
+      catchOffset: parseFloat($('#sOffset').value) || 0, tvMode: $('#sTv').value, tvScale: $('#sTvScale').value, theme: $('#sTheme').value, palette: $('#sPalette').value, fullscreen: $('#sFs') ? $('#sFs').value : (S.settings.fullscreen || 'auto'), bg: $('#sBg').value, player: $('#sPlayer') ? $('#sPlayer').value : (S.settings.player || 'films'), engine: $('#sEngine') ? $('#sEngine').value : (S.settings.engine || 'mpv'), engineV: 2, mpvOut: $('#sMpvOut') ? $('#sMpvOut').value : (S.settings.mpvOut || 'gpu'), passthrough: $('#sPass') ? $('#sPass').value : (S.settings.passthrough || ''), padPre: Math.max(0, parseFloat($('#sPre').value) || 0), padPost: Math.max(0, parseFloat($('#sPost').value) || 0)
     });
     if ($('#sRecPre')) { S.settings.recPre = Math.max(0, parseFloat($('#sRecPre').value) || 0); S.settings.recPost = Math.max(0, parseFloat($('#sRecPost').value) || 0); }
     LS.set('xp.settings', S.settings); applyProxySetting();
@@ -6123,7 +6136,7 @@ async function nativePlay(item) {
     start: item.resumeAt || 0, key: item.resumeKey || (item.kind === 'live' ? 'live:' + (item.ch ? item.ch.stream_id : '') : ''),
     live: item.kind === 'live', type: item.ftype && item.ftype !== 'file' ? item.ftype : /\.m3u8($|\?)/.test(lower) ? 'm3u8' : /\.ts($|\?)/.test(lower) ? 'ts' : '',
     matchFps: S.settings.matchFps !== false, lang: (navigator.language || 'en').slice(0, 2), subsOn: false,
-    engine: S.settings.engine || 'auto'
+    engine: S.settings.engine || 'mpv', direct: S.settings.mpvOut === 'direct', passthrough: S.settings.passthrough || ''
   };
   if (url.startsWith('/rec/file')) d.recId = new URLSearchParams(url.split('?')[1]).get('id');
   if (url.startsWith('/dl/file')) d.dlId = new URLSearchParams(url.split('?')[1]).get('id');

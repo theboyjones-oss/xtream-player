@@ -171,22 +171,38 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
 
     // ---------- mpv ----------
 
+    /** "gpu" (pictures drawn by mpv, so subtitles show) or "mediacodec_embed" (the TV chip shows the picture itself:
+     *  HDR stays HDR and it's the smoothest, but mpv can't draw subtitles on top). Settings → Picture. */
+    private String vout = "gpu";
+
     private boolean startMpv() {
         try {
             mpv = MPVLib.create(this);
             if (mpv == null) return false;
+            JSONObject first = null;
+            try { first = new JSONObject(getIntent().getStringExtra("item")); } catch (Exception ignored) { }
+            boolean live = first != null && first.optBoolean("live");
+            boolean direct = first != null && first.optBoolean("direct");
+            String pass = first == null ? "" : first.optString("passthrough", "");
+            vout = direct ? "mediacodec_embed" : "gpu";
             mpv.requestLogMessages("warn");          // verbose logs would include provider addresses
             opt("profile", "fast");                   // light on TV GPUs
-            opt("vo", "gpu");
+            opt("vo", vout);
             opt("gpu-context", "android");
             opt("opengl-es", "yes");
-            opt("hwdec", "mediacodec-copy");          // hardware decoding, software when the chip can't
+            // hardware decoding (software when the chip can't); "direct" hands the frames straight to the screen
+            opt("hwdec", direct ? "mediacodec" : "mediacodec-copy");
             opt("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1");
             opt("ao", "audiotrack,opensles");
+            // Dolby / DTS / TrueHD / Atmos sent untouched to a soundbar or amplifier (Settings → Surround sound)
+            if (!pass.isEmpty()) opt("audio-spdif", pass);
             opt("tls-verify", "no");
             opt("cache", "yes");
-            opt("demuxer-max-bytes", "64MiB");
-            opt("demuxer-max-back-bytes", "32MiB");
+            // films and Debrid files: a long read-ahead so big 4K files don't stutter; live TV: a short one
+            opt("demuxer-max-bytes", live ? "64MiB" : "192MiB");
+            opt("demuxer-max-back-bytes", live ? "32MiB" : "64MiB");
+            if (!live) { opt("cache-secs", "300"); opt("demuxer-readahead-secs", "60"); }
+            opt("video-sync", "audio");
             opt("input-default-bindings", "no");
             opt("force-window", "no");
             opt("keep-open", "no");
@@ -319,7 +335,7 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
         mpv.setOptionString("force-window", "yes");
         surfaceReady = true;
         if (pendingUrl != null) { play(pendingUrl); pendingUrl = null; }
-        else mpv.setPropertyString("vo", "gpu");
+        else mpv.setPropertyString("vo", vout);
     }
 
     @Override public void surfaceChanged(SurfaceHolder holder, int format, int w, int hgt) {
