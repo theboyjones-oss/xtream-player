@@ -766,7 +766,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 16 Dec 2026</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 17 Dec 2026</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1210,6 +1210,7 @@ window.xpBack = function () {
   if (S.acc && S.view === 'debrid' && DB.detail) { dbBack(); return true; }
   if (S.acc && S.view === 'media' && MX.stack.length > 1) { MX.stack.pop(); mediaRender(); if (TV.on) setTimeout(() => tvFocusFirst(), 30); return true; }
   if (S.acc && S.view === 'radio' && radio.mode === 'podfeed') { podLoad('pod'); return true; }
+  if (S.acc && S.view === 'radio' && radio.mode === 'bookopen') { bookLoad('book'); return true; }
   if (S.acc && S.view === 'debrid' && DB.tab !== 'home') { $('#search').value = ''; dbTab('home'); if (TV.on) setTimeout(() => tvFocusFirst(), 300); return true; }
   if (S.acc && S.view === 'live' && liveBackStep()) return true;
   if (S.acc && S.view !== 'home') { switchView('home'); if (TV.on) setTimeout(() => tvFocusFirst(), 50); return true; }
@@ -2941,6 +2942,7 @@ $('#search').addEventListener('input', debounce(() => {
   else if (S.view === 'debrid') { if (q.trim().length >= 2) dbSearch(q.trim()); else if (!q.trim() && DB.tab === 'search') dbTab('home'); }
   else if (S.view === 'media') { if (q.trim().length >= 2) mediaSearchView(q.trim()); else if (!q.trim()) mediaOpen(); }
   else if (S.view === 'radio' && String(radio.mode).startsWith('pod')) podSearch(q.trim());
+  else if (S.view === 'radio' && String(radio.mode).startsWith('book')) bookSearch(q.trim());
   else if (S.view === 'radio') { if (q.trim().length >= 2) radioLoad('search', q.trim()); else if (!q.trim() && radio.mode === 'search') radioLoad(radioDefault()); }
   else if (S.view === 'search') { if (!q.trim()) closeSearch(); else runSearch(q); }
   else if (q.trim().length >= 2) openSearch(q);
@@ -4978,7 +4980,7 @@ function m3uCatchupUrl(ch, start, stop) {
    ========================================================= */
 const RB_HOSTS = ['de1.api.radio-browser.info', 'nl1.api.radio-browser.info', 'at1.api.radio-browser.info', 'de2.api.radio-browser.info'];
 const RADIO_CHIPS = [
-  ['fav', '★ Favourites'], ['recent', '🕘 Recent'], ['pod', '🎙 Podcasts'], ['uk', '🇬🇧 Popular in the UK'], ['top', '🌍 Top worldwide'],
+  ['fav', '★ Favourites'], ['recent', '🕘 Recent'], ['pod', '🎙 Podcasts'], ['book', '📚 Audiobooks'], ['uk', '🇬🇧 Popular in the UK'], ['top', '🌍 Top worldwide'],
   ['tag:news', 'News & talk'], ['tag:pop', 'Pop'], ['tag:rock', 'Rock'], ['tag:dance', 'Dance'], ['tag:80s', '80s'],
   ['tag:jazz', 'Jazz'], ['tag:classical', 'Classical'], ['tag:country', 'Country'], ['tag:chillout', 'Chill'], ['tag:sport', 'Sport']
 ];
@@ -5085,6 +5087,7 @@ function radioOpen() {
 $('#radioChips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('#search').value = ''; radioLoad(b.dataset.k); } });
 async function radioLoad(mode, q) {
   if (String(mode).startsWith('pod')) return mode === 'podsearch' && q ? podLoad(mode, q) : podLoad('pod');
+  if (String(mode).startsWith('book')) return mode === 'booksearch' && q ? bookLoad(mode, q) : bookLoad('book');
   radio.mode = mode;
   $$('#radioChips button').forEach(b => b.classList.toggle('on', b.dataset.k === mode));
   const grid = $('#radioGrid'), note = $('#radioNote');
@@ -5115,7 +5118,7 @@ function logoHtml(s) {
   return s.favicon ? `<img src="${esc(s.favicon)}" alt="" loading="lazy" onerror="this.parentNode.style.background='hsl(${hue} 55% 35%)';this.replaceWith('${init}')">` : `<span style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:hsl(${hue} 55% 35%)">${init}</span>`;
 }
 function radioRender() {
-  if (String(radio.mode).startsWith('pod')) return;
+  if (/^(pod|book)/.test(String(radio.mode))) return;
   const keep = document.activeElement && document.activeElement.closest && document.activeElement.closest('#radioGrid') ? focusKey(document.activeElement) : null;
   const playing = radio.cur && !radioAudio.paused ? radio.cur.stationuuid : null;
   $('#radioGrid').innerHTML = radio.list.map(s => `<div class="rcard ${playing === s.stationuuid ? 'on' : ''}" data-id="${esc(s.stationuuid)}" tabindex="0">
@@ -6334,6 +6337,7 @@ window.xpVoice = text => {
   toast('🎤 “' + text + '”', 1800);
   if (S.view === 'debrid') { $('#search').value = text; return dbSearch(text); }
   if (S.view === 'radio' && String(radio.mode).startsWith('pod')) { $('#search').value = text; return podSearch(text); }
+  if (S.view === 'radio' && String(radio.mode).startsWith('book')) { $('#search').value = text; return bookSearch(text); }
   $('#search').value = text; openSearch(text);
 };
 function voiceSearch() { if (IS_APP) nat('voice').catch(() => toast('Voice search isn\'t available on this device')); }
@@ -6653,7 +6657,7 @@ function remoteText(v) {
   if (!S.acc) return;
   $('#search').value = v;
   if (S.view === 'debrid') return dbSearch(v);
-  if (S.view === 'radio') return String(radio.mode).startsWith('pod') ? podSearch(v) : radioLoad('search', v);
+  if (S.view === 'radio') return String(radio.mode).startsWith('pod') ? podSearch(v) : String(radio.mode).startsWith('book') ? bookSearch(v) : radioLoad('search', v);
   openSearch(v);
 }
 function remoteSetup(cmd) {
@@ -7210,15 +7214,16 @@ function podToggleSub() {
 function podPlay(ep, feed) {
   if (S.playing) stopPlayback();
   radioStop(true);
-  radio.cur = { stationuuid: 'pod:' + ep.guid, name: ep.title, favicon: ep.img || feed.img, tags: feed.name, pod: true, ep, feed: { feedUrl: feed.feedUrl, name: feed.name, img: feed.img } };
+  radio.cur = { stationuuid: 'pod:' + ep.guid, name: ep.title, favicon: ep.img || feed.img, tags: feed.name, pod: true, ep, feed: { feedUrl: feed.feedUrl, name: feed.name, img: feed.img, book: feed.book || null } };
+  if (feed.book) bookRemember(feed, ep);
   document.body.classList.add('podOn');
   radioAudio.src = volRoute(radioAudio, ep.url);
   const p = getStore('podpos', {})[ep.guid];
   radioAudio.addEventListener('loadedmetadata', function f() { radioAudio.removeEventListener('loadedmetadata', f); if (p && !p.done && p.t > 10) radioAudio.currentTime = p.t; }, { once: true });
-  radioAudio.meta = { title: ep.title, artist: feed.name, album: 'Podcast', art: ep.img || feed.img || '', pod: true };
+  radioAudio.meta = { title: ep.title, artist: feed.name, album: feed.book ? 'Audiobook' : 'Podcast', art: ep.img || feed.img || '', pod: true };
   radioAudio.play().catch(() => {});
   if ('mediaSession' in navigator) try {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: ep.title, artist: feed.name, album: 'Podcast', artwork: (ep.img || feed.img) ? [{ src: ep.img || feed.img, sizes: '512x512' }] : [] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: ep.title, artist: feed.name, album: feed.book ? 'Audiobook' : 'Podcast', artwork: (ep.img || feed.img) ? [{ src: ep.img || feed.img, sizes: '512x512' }] : [] });
     navigator.mediaSession.setActionHandler('seekbackward', () => { radioAudio.currentTime -= 15; });
     navigator.mediaSession.setActionHandler('seekforward', () => { radioAudio.currentTime += 30; });
   } catch {}
@@ -7237,6 +7242,136 @@ $('#rbSeek').addEventListener('input', () => { podSeeking = true; });
 $('#rbSeek').addEventListener('change', () => { radioAudio.currentTime = +$('#rbSeek').value; podSeeking = false; });
 $('#rbBack').addEventListener('click', () => { radioAudio.currentTime = Math.max(0, radioAudio.currentTime - 15); });
 $('#rbFwd').addEventListener('click', () => { radioAudio.currentTime += 30; });
+
+/* =========================================================
+   Audiobooks: free public-domain books read by LibriVox volunteers, played from the Internet Archive
+   (the legal source VyseTV's audiobook section also uses). Chapters play one after another.
+   ========================================================= */
+const BOOK = { book: null };
+const IA = 'https://archive.org';
+const bookImg = id => `${IA}/services/img/${enc(id)}`;
+const bookHist = () => getStore('books', []);        // books she's listened to, newest first: { id, title, author, ch, u }
+async function bookQuery(q, sort, rows = 50) {
+  const u = `${IA}/advancedsearch.php?q=${enc(q)}&fl[]=identifier&fl[]=title&fl[]=creator&sort[]=${enc(sort)}&rows=${rows}&page=1&output=json`;
+  const d = await podGet(u, { timeout: 25000, quick: 9000 });
+  return ((d.response || {}).docs || []).filter(x => x.identifier && x.title).map(x => ({
+    id: x.identifier, title: String(x.title).replace(/\s*\(version \d+[^)]*\)\s*$/i, '').trim(),
+    author: Array.isArray(x.creator) ? x.creator[0] : (x.creator || '')
+  }));
+}
+const bookPopular = () => podList('xp.books.popular', () => bookQuery('collection:librivoxaudio AND mediatype:audio', 'downloads desc'));
+const bookNew = () => podList('xp.books.new', () => bookQuery('collection:librivoxaudio AND mediatype:audio', 'addeddate desc', 30));
+function bookCard(b) {
+  const h = bookHist().find(x => x.id === b.id);
+  return `<button class="rcard podc bookc" data-book="${esc(JSON.stringify({ id: b.id, title: b.title, author: b.author || '' }))}"><span class="rlogo"><img src="${esc(bookImg(b.id))}" alt="" loading="lazy" onerror="this.remove()"></span>
+    <span class="grow" style="min-width:0;text-align:left"><b class="ellip" style="display:block">${esc(b.title)}</b><span class="muted ellip" style="display:block;font-size:12px">${esc(b.author || 'Audiobook')}${h ? ' · Chapter ' + (h.ch + 1) : ''}</span></span></button>`;
+}
+async function bookLoad(mode, q) {
+  radio.mode = mode;
+  $$('#radioChips button').forEach(b => b.classList.toggle('on', b.dataset.k === 'book'));
+  const grid = $('#radioGrid'), note = $('#radioNote');
+  const seq = (bookLoad.seq = (bookLoad.seq || 0) + 1);
+  radioLoad.seq = (radioLoad.seq || 0) + 1; podLoad.seq = (podLoad.seq || 0) + 1;
+  grid.innerHTML = ''; note.textContent = 'Loading audiobooks…';
+  try {
+    if (mode === 'booksearch') {
+      const w = q.replace(/[()":]/g, ' ').trim();
+      const l = await bookQuery(`collection:librivoxaudio AND mediatype:audio AND (title:(${w}) OR creator:(${w}))`, 'downloads desc');
+      if (seq !== bookLoad.seq) return;
+      grid.innerHTML = l.map(bookCard).join('');
+      note.textContent = l.length ? `Audiobooks matching “${q}”` : `No audiobooks found for “${q}”. These are free classics, so try an author like Dickens, Austen or Conan Doyle.`;
+    } else {
+      const hist = bookHist();
+      grid.innerHTML = (hist.length ? `<h3 class="podH">Continue listening</h3>${hist.map(bookCard).join('')}` : '')
+        + '<div id="bookPopBox" style="display:contents"></div><div id="bookNewBox" style="display:contents"></div>';
+      const show = (id, title, l) => { const b = $('#' + id); if (seq === bookLoad.seq && b && l.length) { b.innerHTML = `<h3 class="podH">${title}</h3>${l.map(bookCard).join('')}`; if (TV.on) tvTabindex(grid); } };
+      const [pop, nw] = await Promise.all([
+        bookPopular().then(l => (show('bookPopBox', 'Most listened', l), l)).catch(() => []),
+        bookNew().then(l => (show('bookNewBox', 'Newly added', l), l)).catch(() => [])
+      ]);
+      if (seq !== bookLoad.seq) return;
+      note.innerHTML = pop.length || nw.length || hist.length
+        ? 'Free classic audiobooks read by <b>LibriVox</b> volunteers. Search above for a title or author.'
+        : 'Couldn\'t reach the audiobook library just now. <button id="bookRetry">Try again</button>';
+      const r = $('#bookRetry'); if (r) r.onclick = () => bookLoad('book');
+    }
+    if (TV.on) tvTabindex(grid);
+  } catch (e) { if (seq === bookLoad.seq) note.innerHTML = 'Couldn\'t load audiobooks: ' + esc(e.message) + ' <button id="bookRetry">Try again</button>', ($('#bookRetry').onclick = () => bookLoad(mode, q)); }
+}
+function bookSearch(q) { if (q && q.trim().length >= 2) bookLoad('booksearch', q.trim()); else if (!q) bookLoad('book'); }
+const bookSecs = v => { if (!v) return 0; v = String(v); return v.includes(':') ? v.split(':').reduce((a, b) => a * 60 + (+b || 0), 0) : Math.round(+v) || 0; };
+async function bookOpen(b) {
+  radio.mode = 'bookopen';
+  const grid = $('#radioGrid'), note = $('#radioNote');
+  grid.innerHTML = ''; note.textContent = 'Loading chapters…';
+  try {
+    const d = await podGet(`${IA}/metadata/${enc(b.id)}`, { timeout: 25000, quick: 9000 });
+    const files = (d.files || []).filter(f => /\.mp3$/i.test(f.name || ''));
+    const pick = ['64Kbps MP3', 'VBR MP3', '128Kbps MP3'].map(fm => files.filter(f => f.format === fm)).find(l => l.length) || files;
+    const num = f => parseInt(String(f.track || '').split('/')[0], 10);
+    pick.sort((a, c) => (num(a) || 1e9) - (num(c) || 1e9) || String(a.name).localeCompare(String(c.name), undefined, { numeric: true }));
+    if (!pick.length) throw new Error('this book has no chapters to play');
+    const m = d.metadata || {};
+    const title = b.title || String(m.title || b.id), author = b.author || (Array.isArray(m.creator) ? m.creator[0] : m.creator) || '';
+    const book = { feedUrl: 'book:' + b.id, book: b.id, name: title, author, img: bookImg(b.id),
+      desc: String(m.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500), eps: [] };
+    book.eps = pick.map((f, i) => ({
+      guid: 'book:' + b.id + ':' + f.name, ch: i,
+      title: String(f.title || '').trim() || String(f.name).replace(/\.mp3$/i, '').replace(/_/g, ' '),
+      url: `${IA}/download/${enc(b.id)}/${String(f.name).split('/').map(enc).join('/')}`,
+      dur: bookSecs(f.length), img: book.img, desc: ''
+    }));
+    BOOK.book = book;
+    bookRender();
+  } catch (e) {
+    note.textContent = 'Couldn\'t open this audiobook: ' + (e.name === 'AbortError' ? 'it took too long to answer' : e.message);
+    grid.innerHTML = '<button id="bookBack">‹ Back to audiobooks</button> <button id="bookAgain">Try again</button>';
+    $('#bookAgain').onclick = ev => { ev.stopPropagation(); bookOpen(b); };
+  }
+}
+function bookRender() {
+  const f = BOOK.book; if (!f) return;
+  const pos = getStore('podpos', {}), h = bookHist().find(x => x.id === f.book);
+  const total = f.eps.reduce((a, e) => a + (e.dur || 0), 0);
+  $('#radioNote').textContent = '';
+  $('#radioGrid').innerHTML = `<div class="podHead"><button id="bookBack" class="ghost">‹ Audiobooks</button><img src="${esc(f.img)}" alt="" onerror="this.remove()"><div class="grow" style="min-width:0"><h2 style="margin:0">${esc(f.name)}</h2>
+      <div class="muted">${esc(f.author)}${f.author ? ' · ' : ''}${f.eps.length} chapters${total ? ' · ' + Math.round(total / 3600 * 10) / 10 + ' hours' : ''}</div>
+      <div class="muted" style="font-size:13px;margin-top:6px">${esc(f.desc)}</div>
+      <div class="row" style="margin-top:8px"><button id="bookPlay" class="primary">${h ? '▶ Continue: chapter ' + (h.ch + 1) : '▶ Play from the start'}</button>${h ? '<button id="bookStart">Start again</button><button id="bookForget" class="ghost">Remove from Continue listening</button>' : ''}</div></div></div>
+    <div class="dbEps podEps">${f.eps.map((e, i) => { const p = pos[e.guid];
+      return `<button class="ep dbep" data-bookch="${i}"><span class="grow" style="min-width:0;text-align:left"><b>${i + 1}. ${esc(e.title)}</b> ${p && p.done ? '<span class="dbWatched">✓ Played</span>' : ''}
+        <span class="de">${e.dur ? Math.round(e.dur / 60) + ' min' : ''}</span>
+        ${p && !p.done && e.dur ? `<span class="pbar dbpb"><i style="width:${Math.min(100, p.t / e.dur * 100)}%"></i></span>` : ''}</span></button>`; }).join('')}</div>`;
+  if (TV.on) { tvTabindex($('#radioGrid')); setTimeout(() => tvFocus($('#bookPlay') || $('#bookBack')), 30); }
+}
+function bookRemember(feed, ep) {
+  const l = bookHist().filter(x => x.id !== feed.book);
+  l.unshift({ id: feed.book, title: feed.name, author: feed.author || '', ch: ep.ch || 0, u: Date.now() });
+  setStore('books', l.slice(0, 30));
+}
+function bookPlayCh(i) {
+  const f = BOOK.book; const e = f && f.eps[i]; if (!e) return;
+  podPlay(e, f);
+}
+$('#radioGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-book]'); if (b) { e.stopPropagation(); return bookOpen(JSON.parse(b.dataset.book)); }
+  const ch = e.target.closest('[data-bookch]'); if (ch) { e.stopPropagation(); return bookPlayCh(+ch.dataset.bookch); }
+  if (e.target.closest('#bookBack')) { e.stopPropagation(); return bookLoad('book'); }
+  if (e.target.closest('#bookPlay')) { e.stopPropagation(); const h = bookHist().find(x => BOOK.book && x.id === BOOK.book.book); return bookPlayCh(h ? h.ch : 0); }
+  if (e.target.closest('#bookStart')) {
+    e.stopPropagation(); const pos = getStore('podpos', {}); BOOK.book.eps.forEach(x => delete pos[x.guid]); setStore('podpos', pos); return bookPlayCh(0);
+  }
+  if (e.target.closest('#bookForget')) { e.stopPropagation(); setStore('books', bookHist().filter(x => x.id !== BOOK.book.book)); toast('Removed from Continue listening'); return bookRender(); }
+}, true);
+// when a chapter finishes, the next one starts
+radioAudio.addEventListener('ended', () => {
+  const c = radio.cur; if (!c || !c.pod || !c.feed || !c.feed.book) return;
+  const f = BOOK.book && BOOK.book.book === c.feed.book ? BOOK.book : null;
+  if (radio.mode === 'bookopen') setTimeout(bookRender, 50);
+  if (!f) return;
+  const nx = f.eps[(c.ep.ch || 0) + 1];
+  if (nx) setTimeout(() => podPlay(nx, f), 400); else toast('The end of ' + f.name, 4000);
+});
 
 /* =========================================================
    Skip intro: set it once per series, skipped on every episode
