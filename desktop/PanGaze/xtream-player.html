@@ -766,7 +766,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 17 Dec 2026 (d)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 17 Dec 2026 (e)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -7413,7 +7413,14 @@ function tdOpen() {
     <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><input id="tdLink" placeholder="magnet:?xt=… or https://…/book.torrent" style="flex:1;min-width:240px">
       <button id="tdAdd" class="primary">Download</button><button id="tdFile">Open a .torrent file</button>
       <input id="tdPick" type="file" accept=".torrent,application/x-bittorrent" style="display:none"></div></div>
-    <div id="tdList" class="dbEps podEps" style="margin-top:12px"></div>`;
+    <h3 class="podH" style="margin-top:14px">🔎 Find audiobooks to download</h3>
+    <div class="muted" style="font-size:13px">Searches the Internet Archive's audiobook collections (including every LibriVox book): free and legal to download, each as a torrent.</div>
+    <div class="row" style="margin-top:8px;gap:8px"><input id="tsQ" placeholder="Title or author, e.g. Sherlock Holmes, Jane Austen" style="flex:1;min-width:200px"><button id="tsGo" class="primary">Search</button></div>
+    <div id="tsRes" style="display:contents"></div>
+    <h3 class="podH" style="margin-top:14px">Your downloads</h3>
+    <div id="tdList" class="dbEps podEps"></div>`;
+  $('#tsGo').onclick = () => tsSearch($('#tsQ').value.trim());
+  $('#tsQ').onkeydown = ev => { if (ev.key === 'Enter') tsSearch($('#tsQ').value.trim()); };
   $('#tdAdd').onclick = () => tdAdd($('#tdLink').value.trim());
   $('#tdLink').onkeydown = ev => { if (ev.key === 'Enter') tdAdd($('#tdLink').value.trim()); };
   $('#tdFile').onclick = () => $('#tdPick').click();
@@ -7425,6 +7432,26 @@ function tdOpen() {
   };
   if (TV.on) tvTabindex($('#radioGrid'));
   tdTick();
+}
+async function tsSearch(q) {
+  const box = $('#tsRes'); if (!box) return;
+  if (q.length < 2) return toast('Type a title or author to search for');
+  box.innerHTML = '<div class="muted podH">Searching…</div>';
+  const w = q.replace(/[()":\[\]{}^~*?\\/]/g, ' ').trim();
+  const u = 'https://archive.org/advancedsearch.php?q=' + enc(`(collection:librivoxaudio OR collection:audio_bookspoetry) AND mediatype:audio AND (title:(${w}) OR creator:(${w}))`)
+    + '&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=downloads&fl[]=item_size&sort[]=' + enc('downloads desc') + '&rows=40&page=1&output=json';
+  try {
+    const d = await podGet(u, { timeout: 25000, quick: 9000 });
+    const l = ((d.response || {}).docs || []).filter(x => x.identifier && x.title);
+    if (!$('#tsRes')) return;
+    box.innerHTML = l.length ? l.map(x => {
+      const by = Array.isArray(x.creator) ? x.creator[0] : (x.creator || '');
+      return `<div class="rcard podc" style="display:flex;gap:10px;align-items:center"><span class="rlogo"><img src="https://archive.org/services/img/${esc(enc(x.identifier))}" alt="" loading="lazy" onerror="this.replaceWith('📚')"></span>
+        <span class="grow" style="min-width:0;text-align:left"><b class="ellip" style="display:block">${esc(String(x.title))}</b><span class="muted ellip" style="display:block;font-size:12px">${esc(by)}${x.item_size ? ' · ' + tdSize(x.item_size) + ' (all formats)' : ''}</span></span>
+        <button data-tsid="${esc(x.identifier)}" data-tsname="${esc(String(x.title))}">⬇ Download</button></div>`; }).join('')
+      : `<div class="muted podH">Nothing found for “${esc(q)}”. These are free, out-of-copyright books, so try a classic title or author.</div>`;
+    if (TV.on) tvTabindex($('#radioGrid'));
+  } catch (e) { if ($('#tsRes')) box.innerHTML = '<div class="muted podH">Couldn\'t search just now: ' + esc(e.message) + '</div>'; }
 }
 function tdAdd(v) {
   if (!v) return toast('Paste a magnet link or a .torrent web address first');
@@ -7463,6 +7490,13 @@ async function tdTick() {
   TD.t = setTimeout(tdTick, 2000);
 }
 $('#radioGrid').addEventListener('click', e => {
+  const s = e.target.closest('[data-tsid]');
+  if (s) {
+    e.stopPropagation(); s.disabled = true; s.textContent = 'Adding…';
+    const id = s.dataset.tsid;
+    tdSend({ url: `https://archive.org/download/${enc(id)}/${enc(id)}_archive.torrent` }).then(() => { s.textContent = '✓ Downloading'; });
+    return;
+  }
   const b = e.target.closest('[data-tda]'); if (!b) return;
   e.stopPropagation();
   const id = b.dataset.tdid, a = b.dataset.tda;

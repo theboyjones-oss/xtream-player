@@ -139,9 +139,38 @@ public class TorrentService extends Service {
         TorrentInfo ti = th.torrentFile();
         if (ti == null) return;
         FileStorage fs = ti.files();
-        Priority[] p = new Priority[fs.numFiles()];
-        for (int i = 0; i < p.length; i++) p[i] = KEEP.matcher(fs.fileName(i)).matches() ? Priority.DEFAULT : Priority.IGNORE;
+        int n = fs.numFiles();
+        Priority[] p = new Priority[n];
+        // the same recording in several formats (Internet Archive torrents): keep just the best one of each
+        Map<String, Integer> best = new java.util.HashMap<>();
+        for (int i = 0; i < n; i++) {
+            String f = fs.filePath(i);
+            if (!Books.AUDIO.matcher(f).matches()) continue;
+            String key = f.toLowerCase().replaceAll("\\.[a-z0-9]+$", "").replaceAll("_(64kb|128kb|vbr|32kb|16kb)$", "");
+            Integer cur = best.get(key);
+            if (cur == null || rank(f) < rank(fs.filePath(cur))) best.put(key, i);
+        }
+        Set<Integer> keepAudio = new HashSet<>(best.values());
+        for (int i = 0; i < n; i++) {
+            String f = fs.fileName(i), lf = f.toLowerCase();
+            boolean ok;
+            if (Books.AUDIO.matcher(f).matches()) ok = keepAudio.contains(i);
+            else ok = KEEP.matcher(f).matches() && !lf.contains("_spectrogram") && !lf.endsWith("_thumb.jpg") && !lf.startsWith("__ia_");
+            p[i] = ok ? Priority.DEFAULT : Priority.IGNORE;
+        }
         th.prioritizeFiles(p);
+    }
+
+    /** Lower is better: small, widely playable MP3s first. */
+    private static int rank(String f) {
+        String l = f.toLowerCase();
+        if (l.endsWith("_64kb.mp3")) return 0;
+        if (l.endsWith(".mp3") && !l.endsWith("_vbr.mp3")) return 1;
+        if (l.endsWith(".m4b")) return 2;
+        if (l.endsWith(".m4a")) return 3;
+        if (l.endsWith("_vbr.mp3")) return 4;
+        if (l.endsWith(".opus") || l.endsWith(".ogg")) return 5;
+        return 6;
     }
 
     private static void addToSession(Context c, JSONObject e) {
