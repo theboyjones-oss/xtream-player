@@ -766,7 +766,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 17 Dec 2026 (b)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 17 Dec 2026 (c)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -7214,8 +7214,7 @@ function podToggleSub() {
 function podPlay(ep, feed, startAt) {
   if (S.playing) stopPlayback();
   radioStop(true);
-  radio.cur = { stationuuid: 'pod:' + ep.guid, name: ep.title, favicon: ep.img || feed.img, tags: feed.name, pod: true, ep, feed: { feedUrl: feed.feedUrl, name: feed.name, img: feed.img, book: feed.book || null, abs: feed.abs || null } };
-  if (feed.book) bookRemember(feed, ep);
+  radio.cur = { stationuuid: 'pod:' + ep.guid, name: ep.title, favicon: ep.img || feed.img, tags: feed.name, pod: true, ep, feed: { feedUrl: feed.feedUrl, name: feed.name, img: feed.img, book: feed.book || null } };
   document.body.classList.add('podOn');
   radioAudio.src = volRoute(radioAudio, ep.url);
   const p = getStore('podpos', {})[ep.guid];
@@ -7244,27 +7243,34 @@ $('#rbBack').addEventListener('click', () => { radioAudio.currentTime = Math.max
 $('#rbFwd').addEventListener('click', () => { radioAudio.currentTime += 30; });
 
 /* =========================================================
-   Audiobooks: free public-domain books read by LibriVox volunteers, played from the Internet Archive
-   (the legal source VyseTV's audiobook section also uses). Chapters play one after another.
+   Audiobooks: Gareth's own audiobook files, stored on this device (Android: folders he picks,
+   or found on the device; Mac: folders served by server.py). Each folder is a book, its files
+   are the parts, played in order. Where he's up to is kept on this device.
    ========================================================= */
-const BOOK = { book: null };
-const IA = 'https://archive.org';
-const bookImg = id => `${IA}/services/img/${enc(id)}`;
-const bookHist = () => getStore('books', []);        // books she's listened to, newest first: { id, title, author, ch, u }
-async function bookQuery(q, sort, rows = 50) {
-  const u = `${IA}/advancedsearch.php?q=${enc(q)}&fl[]=identifier&fl[]=title&fl[]=creator&sort[]=${enc(sort)}&rows=${rows}&page=1&output=json`;
-  const d = await podGet(u, { timeout: 25000, quick: 9000 });
-  return ((d.response || {}).docs || []).filter(x => x.identifier && x.title).map(x => ({
-    id: x.identifier, title: String(x.title).replace(/\s*\(version \d+[^)]*\)\s*$/i, '').trim(),
-    author: Array.isArray(x.creator) ? x.creator[0] : (x.creator || '')
-  }));
+const LB = { books: LS.get('xp.lbooks', []), roots: [], book: null, scanning: false, err: '', lastSave: 0 };
+const lbPos = () => getStore('lbpos', {});        // { bookId: { i: part, t: seconds, u: when, d: { part: length } } }
+const lbCan = () => IS_APP || S.proxyAvailable;
+async function lbScan(rescan) {
+  if (!lbCan()) return;
+  LB.scanning = true; LB.err = '';
+  try {
+    const d = IS_APP ? await nat('bookscan', { rescan: !!rescan }) : await fetch('/books/list' + (rescan ? '?rescan=1' : '')).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    LB.books = d.books || []; LB.roots = d.roots || [];
+    LB.need = d.need || '';
+    LS.set('xp.lbooks', LB.books.map(b => Object.assign({}, b)));
+  } catch (e) { LB.err = e.message; }
+  LB.scanning = false;
 }
-const bookPopular = () => podList('xp.books.popular', () => bookQuery('collection:librivoxaudio AND mediatype:audio', 'downloads desc'));
-const bookNew = () => podList('xp.books.new', () => bookQuery('collection:librivoxaudio AND mediatype:audio', 'addeddate desc', 30));
-function bookCard(b) {
-  const h = bookHist().find(x => x.id === b.id);
-  return `<button class="rcard podc bookc" data-book="${esc(JSON.stringify({ id: b.id, title: b.title, author: b.author || '' }))}"><span class="rlogo"><img src="${esc(bookImg(b.id))}" alt="" loading="lazy" onerror="this.remove()"></span>
-    <span class="grow" style="min-width:0;text-align:left"><b class="ellip" style="display:block">${esc(b.title)}</b><span class="muted ellip" style="display:block;font-size:12px">${esc(b.author || 'Audiobook')}${h ? ' · Chapter ' + (h.ch + 1) : ''}</span></span></button>`;
+const lbCover = b => b.cover ? (IS_APP ? '/native/bookimg?d=' + enc(JSON.stringify({ u: b.cover })) : b.cover) : '';
+function lbCard(b) {
+  const p = lbPos()[b.id];
+  const sub = p ? (p.done ? '✓ Finished' : `Part ${p.i + 1} of ${b.files.length}`) : `${b.files.length} part${b.files.length === 1 ? '' : 's'}`;
+  return `<button class="rcard podc lbc" data-lb="${esc(b.id)}"><span class="rlogo">${b.cover ? `<img src="${esc(lbCover(b))}" alt="" loading="lazy" onerror="this.replaceWith('📚')">` : '📚'}</span>
+    <span class="grow" style="min-width:0;text-align:left"><b class="ellip" style="display:block">${esc(b.title)}</b><span class="muted ellip" style="display:block;font-size:12px">${esc(b.author ? b.author + ' · ' : '')}${sub}</span></span></button>`;
+}
+function lbFolders() {
+  if (!LB.roots.length) return '';
+  return `<div class="podH muted" style="font-size:12px">Folders: ${LB.roots.map(r => `<span style="white-space:nowrap">${esc(r.name)} <button class="ghost" data-lbrm="${esc(r.id)}" title="Stop using this folder" style="padding:0 6px">✕</button></span>`).join(' · ')}</div>`;
 }
 async function bookLoad(mode, q) {
   radio.mode = mode;
@@ -7272,314 +7278,123 @@ async function bookLoad(mode, q) {
   const grid = $('#radioGrid'), note = $('#radioNote');
   const seq = (bookLoad.seq = (bookLoad.seq || 0) + 1);
   radioLoad.seq = (radioLoad.seq || 0) + 1; podLoad.seq = (podLoad.seq || 0) + 1;
-  grid.innerHTML = ''; note.textContent = 'Loading audiobooks…';
-  try {
-    if (mode === 'booksearch') {
-      const w = q.replace(/[()":]/g, ' ').trim();
-      const [l, mine] = await Promise.all([
-        bookQuery(`collection:librivoxaudio AND mediatype:audio AND (title:(${w}) OR creator:(${w}))`, 'downloads desc'),
-        absOn() ? absSearch(q).catch(() => []) : []
-      ]);
-      if (seq !== bookLoad.seq) return;
-      grid.innerHTML = (mine.length ? `<h3 class="podH">In your Audiobookshelf</h3>${mine.map(absCard).join('')}` : '')
-        + (l.length && mine.length ? '<h3 class="podH">Free classics</h3>' : '') + l.map(bookCard).join('');
-      if (!l.length && mine.length) { note.textContent = `Audiobooks matching “${q}”`; if (TV.on) tvTabindex(grid); return; }
-      note.textContent = l.length ? `Audiobooks matching “${q}”` : `No audiobooks found for “${q}”. These are free classics, so try an author like Dickens, Austen or Conan Doyle.`;
-    } else {
-      const hist = bookHist();
-      grid.innerHTML = '<div id="absBox" style="display:contents"></div>'
-        + (hist.length ? `<h3 class="podH">Continue listening <span class="muted" style="font-size:12px;font-weight:400">free classics</span></h3>${hist.map(bookCard).join('')}` : '')
-        + '<div id="bookPopBox" style="display:contents"></div><div id="bookNewBox" style="display:contents"></div>';
-      absHome(seq);
-      const show = (id, title, l) => { const b = $('#' + id); if (seq === bookLoad.seq && b && l.length) { b.innerHTML = `<h3 class="podH">${title}</h3>${l.map(bookCard).join('')}`; if (TV.on) tvTabindex(grid); } };
-      const [pop, nw] = await Promise.all([
-        bookPopular().then(l => (show('bookPopBox', 'Most listened', l), l)).catch(() => []),
-        bookNew().then(l => (show('bookNewBox', 'Newly added', l), l)).catch(() => [])
-      ]);
-      if (seq !== bookLoad.seq) return;
-      note.innerHTML = pop.length || nw.length || hist.length
-        ? 'Free classic audiobooks read by <b>LibriVox</b> volunteers. Search above for a title or author.'
-        : 'Couldn\'t reach the audiobook library just now. <button id="bookRetry">Try again</button>';
-      const r = $('#bookRetry'); if (r) r.onclick = () => bookLoad('book');
-    }
-    if (TV.on) tvTabindex(grid);
-  } catch (e) { if (seq === bookLoad.seq) note.innerHTML = 'Couldn\'t load audiobooks: ' + esc(e.message) + ' <button id="bookRetry">Try again</button>', ($('#bookRetry').onclick = () => bookLoad(mode, q)); }
-}
-function bookSearch(q) { if (q && q.trim().length >= 2) bookLoad('booksearch', q.trim()); else if (!q) bookLoad('book'); }
-const bookSecs = v => { if (!v) return 0; v = String(v); return v.includes(':') ? v.split(':').reduce((a, b) => a * 60 + (+b || 0), 0) : Math.round(+v) || 0; };
-async function bookOpen(b) {
-  radio.mode = 'bookopen';
-  const grid = $('#radioGrid'), note = $('#radioNote');
-  grid.innerHTML = ''; note.textContent = 'Loading chapters…';
-  try {
-    const d = await podGet(`${IA}/metadata/${enc(b.id)}`, { timeout: 25000, quick: 9000 });
-    const files = (d.files || []).filter(f => /\.mp3$/i.test(f.name || ''));
-    const pick = ['64Kbps MP3', 'VBR MP3', '128Kbps MP3'].map(fm => files.filter(f => f.format === fm)).find(l => l.length) || files;
-    const num = f => parseInt(String(f.track || '').split('/')[0], 10);
-    pick.sort((a, c) => (num(a) || 1e9) - (num(c) || 1e9) || String(a.name).localeCompare(String(c.name), undefined, { numeric: true }));
-    if (!pick.length) throw new Error('this book has no chapters to play');
-    const m = d.metadata || {};
-    const title = b.title || String(m.title || b.id), author = b.author || (Array.isArray(m.creator) ? m.creator[0] : m.creator) || '';
-    const book = { feedUrl: 'book:' + b.id, book: b.id, name: title, author, img: bookImg(b.id),
-      desc: String(m.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500), eps: [] };
-    book.eps = pick.map((f, i) => ({
-      guid: 'book:' + b.id + ':' + f.name, ch: i,
-      title: String(f.title || '').trim() || String(f.name).replace(/\.mp3$/i, '').replace(/_/g, ' '),
-      url: `${IA}/download/${enc(b.id)}/${String(f.name).split('/').map(enc).join('/')}`,
-      dur: bookSecs(f.length), img: book.img, desc: ''
-    }));
-    BOOK.book = book;
-    bookRender();
-  } catch (e) {
-    note.textContent = 'Couldn\'t open this audiobook: ' + (e.name === 'AbortError' ? 'it took too long to answer' : e.message);
-    grid.innerHTML = '<button id="bookBack">‹ Back to audiobooks</button> <button id="bookAgain">Try again</button>';
-    $('#bookAgain').onclick = ev => { ev.stopPropagation(); bookOpen(b); };
-  }
-}
-function bookRender() {
-  const f = BOOK.book; if (!f) return;
-  const pos = getStore('podpos', {}), h = bookHist().find(x => x.id === f.book);
-  const total = f.eps.reduce((a, e) => a + (e.dur || 0), 0);
-  $('#radioNote').textContent = '';
-  $('#radioGrid').innerHTML = `<div class="podHead"><button id="bookBack" class="ghost">‹ Audiobooks</button><img src="${esc(f.img)}" alt="" onerror="this.remove()"><div class="grow" style="min-width:0"><h2 style="margin:0">${esc(f.name)}</h2>
-      <div class="muted">${esc(f.author)}${f.author ? ' · ' : ''}${f.eps.length} chapters${total ? ' · ' + Math.round(total / 3600 * 10) / 10 + ' hours' : ''}</div>
-      <div class="muted" style="font-size:13px;margin-top:6px">${esc(f.desc)}</div>
-      <div class="row" style="margin-top:8px"><button id="bookPlay" class="primary">${h ? '▶ Continue: chapter ' + (h.ch + 1) : '▶ Play from the start'}</button>${h ? '<button id="bookStart">Start again</button><button id="bookForget" class="ghost">Remove from Continue listening</button>' : ''}</div></div></div>
-    <div class="dbEps podEps">${f.eps.map((e, i) => { const p = pos[e.guid];
-      return `<button class="ep dbep" data-bookch="${i}"><span class="grow" style="min-width:0;text-align:left"><b>${i + 1}. ${esc(e.title)}</b> ${p && p.done ? '<span class="dbWatched">✓ Played</span>' : ''}
-        <span class="de">${e.dur ? Math.round(e.dur / 60) + ' min' : ''}</span>
-        ${p && !p.done && e.dur ? `<span class="pbar dbpb"><i style="width:${Math.min(100, p.t / e.dur * 100)}%"></i></span>` : ''}</span></button>`; }).join('')}</div>`;
-  if (TV.on) { tvTabindex($('#radioGrid')); setTimeout(() => tvFocus($('#bookPlay') || $('#bookBack')), 30); }
-}
-function bookRemember(feed, ep) {
-  const l = bookHist().filter(x => x.id !== feed.book);
-  l.unshift({ id: feed.book, title: feed.name, author: feed.author || '', ch: ep.ch || 0, u: Date.now() });
-  setStore('books', l.slice(0, 30));
-}
-function bookPlayCh(i) {
-  const f = BOOK.book; const e = f && f.eps[i]; if (!e) return;
-  podPlay(e, f);
-}
-$('#radioGrid').addEventListener('click', e => {
-  const b = e.target.closest('[data-book]'); if (b) { e.stopPropagation(); return bookOpen(JSON.parse(b.dataset.book)); }
-  const ch = e.target.closest('[data-bookch]'); if (ch) { e.stopPropagation(); return bookPlayCh(+ch.dataset.bookch); }
-  if (e.target.closest('#bookBack')) { e.stopPropagation(); return bookLoad('book'); }
-  if (e.target.closest('#bookPlay')) { e.stopPropagation(); const h = bookHist().find(x => BOOK.book && x.id === BOOK.book.book); return bookPlayCh(h ? h.ch : 0); }
-  if (e.target.closest('#bookStart')) {
-    e.stopPropagation(); const pos = getStore('podpos', {}); BOOK.book.eps.forEach(x => delete pos[x.guid]); setStore('podpos', pos); return bookPlayCh(0);
-  }
-  if (e.target.closest('#bookForget')) { e.stopPropagation(); setStore('books', bookHist().filter(x => x.id !== BOOK.book.book)); toast('Removed from Continue listening'); return bookRender(); }
-}, true);
-// when a chapter finishes, the next one starts
-radioAudio.addEventListener('ended', () => {
-  const c = radio.cur; if (!c || !c.pod || !c.feed || !c.feed.book) return;
-  const f = BOOK.book && BOOK.book.book === c.feed.book ? BOOK.book : null;
-  if (radio.mode === 'bookopen') setTimeout(bookRender, 50);
-  if (!f) return;
-  const nx = f.eps[(c.ep.ch || 0) + 1];
-  if (nx) setTimeout(() => podPlay(nx, f), 400); else toast('The end of ' + f.name, 4000);
-});
-
-/* =========================================================
-   Audiobookshelf: Gareth's own audiobook server (his own files). Library, covers, chapters,
-   and listening progress shared with the official Audiobookshelf apps.
-   ========================================================= */
-const ABS = { item: null, sess: null, lastSync: 0, listened: 0, tick: 0 };
-const absCfg = () => LS.get('xp.abs', null);
-const absOn = () => { const c = absCfg(); return !!(c && c.url && c.token); };
-const absUrl = path => absCfg().url.replace(/\/+$/, '') + path;
-const absImg = id => absUrl(`/api/items/${enc(id)}/cover?width=400&token=${enc(absCfg().token)}`);
-async function absLogin(url, user, pass) {
-  const base = url.trim().replace(/\/+$/, '').replace(/^(?!https?:\/\/)/, 'http://');
-  const j = await dx(base + '/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: user, password: pass }) });
-  const u = j.user || {};
-  const token = u.token || u.accessToken;
-  if (!token) throw new Error('the server didn\'t give a sign-in token');
-  return { url: base, user, pass, token, name: u.username || user };
-}
-async function absApi(path, opt = {}) {
-  const c = absCfg(); if (!c) throw new Error('Audiobookshelf isn\'t connected');
-  const call = tok => dx(absUrl(path), { method: opt.method || 'GET', headers: Object.assign({ Authorization: 'Bearer ' + tok }, opt.body ? { 'Content-Type': 'application/json' } : {}), body: opt.body ? JSON.stringify(opt.body) : null });
-  try { return await call(c.token); }
-  catch (e) {
-    if (e.http !== 401 || !c.pass) throw e;
-    const n = await absLogin(c.url, c.user, c.pass); LS.set('xp.abs', n);   // the sign-in ran out: sign in again quietly
-    return call(n.token);
-  }
-}
-async function absLibs() {
-  const d = await absApi('/api/libraries');
-  return (d.libraries || []).filter(l => l.mediaType !== 'podcast');
-}
-function absBook(it) {
-  const m = (it.media || {}).metadata || {};
-  return { id: it.id, title: m.title || it.id, author: m.authorName || (m.authors || []).map(a => a.name).join(', ') || '', dur: (it.media || {}).duration || 0, p: it.progressLastUpdate ? 1 : 0 };
-}
-function absCard(b) {
-  return `<button class="rcard podc absc" data-abs="${esc(JSON.stringify({ id: b.id, title: b.title, author: b.author }))}"><span class="rlogo"><img src="${esc(absImg(b.id))}" alt="" loading="lazy" onerror="this.remove()"></span>
-    <span class="grow" style="min-width:0;text-align:left"><b class="ellip" style="display:block">${esc(b.title)}</b><span class="muted ellip" style="display:block;font-size:12px">${esc(b.author || 'Audiobook')}</span></span></button>`;
-}
-async function absSearch(q) {
-  const out = [], seen = new Set();
-  for (const l of await absLibs()) {
-    const d = await absApi(`/api/libraries/${enc(l.id)}/search?q=${enc(q)}&limit=30`).catch(() => ({}));
-    for (const r of d.book || []) if (r.libraryItem && !seen.has(r.libraryItem.id)) { seen.add(r.libraryItem.id); out.push(absBook(r.libraryItem)); }
-  }
-  return out;
-}
-async function absHome(seq) {
-  const box = () => (seq === bookLoad.seq ? $('#absBox') : null);
-  if (!box()) return;
-  if (!absOn()) {
-    box().innerHTML = `<div class="podH" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Your own audiobooks</b><button id="absConnect">＋ Connect Audiobookshelf</button>
-      <span class="muted" style="font-size:12px">Play the audiobooks you own from your Audiobookshelf server</span></div>`;
+  if (!lbCan()) {
+    grid.innerHTML = ''; note.innerHTML = 'Audiobooks play from files on your device. Use the Onesie app, or open Onesie on your Mac, to see them.';
     return;
   }
-  box().innerHTML = '<h3 class="podH">Your Audiobookshelf <span class="muted" style="font-size:12px;font-weight:400">loading…</span></h3>';
-  try {
-    let html = '';
-    for (const l of await absLibs()) {
-      const [pers, recent] = await Promise.all([
-        absApi(`/api/libraries/${enc(l.id)}/personalized?limit=20`).catch(() => []),
-        absApi(`/api/libraries/${enc(l.id)}/items?sort=addedAt&desc=1&limit=30`).catch(() => ({}))
-      ]);
-      const cont = ((Array.isArray(pers) ? pers : []).find(s => s.id === 'continue-listening') || {}).entities || [];
-      if (cont.length) html += `<h3 class="podH">Continue listening <span class="muted" style="font-size:12px;font-weight:400">${esc(l.name)}</span></h3>${cont.map(absBook).map(absCard).join('')}`;
-      const rec = (recent.results || []).map(absBook);
-      if (rec.length) html += `<h3 class="podH">Recently added <span class="muted" style="font-size:12px;font-weight:400">${esc(l.name)}</span></h3>${rec.map(absCard).join('')}`;
-    }
-    if (!box()) return;
-    box().innerHTML = (html || '<h3 class="podH">Your Audiobookshelf is empty</h3>')
-      + '<div class="podH"><button id="absAll" class="ghost">All my books</button> <button id="absSettings" class="ghost">Audiobookshelf settings</button></div>';
-    if (TV.on) tvTabindex($('#radioGrid'));
-  } catch (e) {
-    if (box()) box().innerHTML = `<div class="podH">Couldn't reach your Audiobookshelf: ${esc(e.message)} <button id="absRetry">Try again</button> <button id="absSettings" class="ghost">Settings</button></div>`;
-  }
-}
-async function absAll() {
-  radio.mode = 'bookopen';
-  const grid = $('#radioGrid'), note = $('#radioNote');
-  grid.innerHTML = ''; note.textContent = 'Loading your books…';
-  try {
-    let html = '';
-    for (const l of await absLibs()) {
-      const d = await absApi(`/api/libraries/${enc(l.id)}/items?sort=media.metadata.title&limit=0&minified=1`);
-      html += `<h3 class="podH">${esc(l.name)}</h3>` + (d.results || []).map(absBook).map(absCard).join('');
-    }
-    note.textContent = '';
-    grid.innerHTML = '<div class="podH"><button id="bookBack" class="ghost">‹ Audiobooks</button></div>' + html;
-    if (TV.on) { tvTabindex(grid); setTimeout(() => tvFocus($('#radioGrid .absc') || $('#bookBack')), 30); }
-  } catch (e) { note.textContent = 'Couldn\'t load your books: ' + e.message; grid.innerHTML = '<button id="bookBack">‹ Back to audiobooks</button>'; }
-}
-function absSetup() {
-  const c = absCfg() || {};
-  openModal(`<div class="pad" style="padding:22px"><h2 style="margin:0 0 6px">📚 Audiobookshelf</h2>
-    <div class="muted" style="font-size:13px">Connect to your own Audiobookshelf server to play the audiobooks you own. Where you're up to stays in step with the Audiobookshelf apps. Your sign-in is kept on this device only.</div>
-    <label style="margin-top:12px">Server address</label><input id="absU" placeholder="http://192.168.1.20:13378" value="${esc(c.url || '')}">
-    <label>Username</label><input id="absN" autocomplete="username" value="${esc(c.user || '')}">
-    <label>Password</label><input id="absP" type="password" autocomplete="current-password" value="${esc(c.pass || '')}">
-    <div class="row" style="margin-top:16px"><button class="primary" id="absSave">Connect</button>${c.url ? '<button id="absOff" class="ghost">Disconnect</button>' : ''}</div>
-    <div id="absMsg" class="muted" style="margin-top:8px"></div></div>`);
-  $('#absSave').onclick = async () => {
-    $('#absMsg').textContent = 'Connecting…';
-    try { const n = await absLogin($('#absU').value, $('#absN').value.trim(), $('#absP').value); LS.set('xp.abs', n); closeModal(); toast('Connected to Audiobookshelf as ' + n.name); bookLoad('book'); }
-    catch (e) { $('#absMsg').textContent = 'Couldn\'t connect: ' + (e.http === 401 ? 'wrong username or password' : e.message); }
+  const draw = () => {
+    if (seq !== bookLoad.seq) return;
+    const pos = lbPos();
+    let list = LB.books;
+    if (mode === 'booksearch' && q) { const n = q.toLowerCase(); list = list.filter(b => (b.title + ' ' + (b.author || '')).toLowerCase().includes(n)); }
+    const cont = mode === 'booksearch' ? [] : list.filter(b => pos[b.id] && !pos[b.id].done).sort((x, y) => pos[y.id].u - pos[x.id].u);
+    const tools = `<div class="podH" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button id="lbAdd">＋ Add a folder</button>${IS_APP ? '<button id="lbDevice" class="ghost">Find audiobooks on this device</button>' : ''}<button id="lbRescan" class="ghost">${LB.scanning ? 'Looking…' : '↻ Look again'}</button></div>`;
+    grid.innerHTML = (cont.length ? `<h3 class="podH">Continue listening</h3>${cont.map(lbCard).join('')}` : '')
+      + (list.length ? `<h3 class="podH">${mode === 'booksearch' ? 'Matching audiobooks' : 'All audiobooks'} <span class="muted" style="font-size:12px;font-weight:400">${list.length}</span></h3>${list.map(lbCard).join('')}` : '')
+      + tools + lbFolders();
+    note.innerHTML = LB.err ? 'Couldn\'t look for audiobooks: ' + esc(LB.err)
+      : mode === 'booksearch' && !list.length ? `No audiobooks match “${esc(q)}”.`
+      : LB.books.length ? ''
+      : LB.scanning ? 'Looking for your audiobooks…'
+      : 'No audiobooks yet. Tap <b>＋ Add a folder</b> and choose the folder your audiobooks are in. Each folder inside it becomes a book, and its files play in order.';
+    if (TV.on) tvTabindex(grid);
   };
-  const off = $('#absOff'); if (off) off.onclick = () => { LS.del('xp.abs'); closeModal(); toast('Audiobookshelf disconnected'); bookLoad('book'); };
+  draw();
+  if (mode !== 'booksearch' && !LB.scanning) { await lbScan(false); draw(); }
 }
-async function absOpen(b) {
-  radio.mode = 'bookopen';
-  const grid = $('#radioGrid'), note = $('#radioNote');
-  grid.innerHTML = ''; note.textContent = 'Loading…';
-  try {
-    const it = await absApi(`/api/items/${enc(b.id)}?expanded=1&include=progress`);
-    const md = it.media || {}, m = md.metadata || {};
-    const tracks = (md.tracks || []).slice().sort((x, y) => x.index - y.index);
-    if (!tracks.length) throw new Error('this book has no audio files');
-    const dur = md.duration || tracks.reduce((a, t) => a + (t.duration || 0), 0);
-    let chapters = (md.chapters || []).map(c => ({ title: c.title, start: c.start, end: c.end }));
-    if (!chapters.length) chapters = tracks.map((t, i) => ({ title: t.title || 'Part ' + (i + 1), start: t.startOffset, end: t.startOffset + t.duration }));
-    const pr = it.userMediaProgress || null;
-    ABS.item = { id: it.id, title: m.title || b.title, author: m.authorName || b.author || '', desc: String(m.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
-      tracks, chapters, dur, at: pr && !pr.isFinished ? pr.currentTime || 0 : 0, done: !!(pr && pr.isFinished) };
-    absRender();
-  } catch (e) {
-    note.textContent = 'Couldn\'t open this book: ' + e.message;
-    grid.innerHTML = '<button id="bookBack">‹ Back to audiobooks</button>';
+function bookSearch(q) { if (q && q.trim()) bookLoad('booksearch', q.trim()); else bookLoad('book'); }
+async function lbAddFolder() {
+  if (IS_APP) {
+    try { const r = await nat('bookpick'); if (r && r.error) toast(r.error, 5000); } catch (e) { toast('Couldn\'t open the folder picker: ' + e.message, 4000); }
+    return;            // the app calls xpBooksChanged() once a folder is chosen
   }
+  toast('Choose the folder on your Mac…', 3000);
+  try {
+    const r = await fetch('/books/choose').then(x => x.json());
+    if (r.cancel) return;
+    if (r.error) throw new Error(r.error);
+    toast('Added ' + r.name); await lbScan(true); bookLoad('book');
+  } catch (e) { lbTypePath(e.message); }
 }
-function absNowAt() {
-  const c = radio.cur; if (!c || !c.feed || !c.feed.abs || !c.ep) return null;
-  return (c.ep.off || 0) + (radioAudio.currentTime || 0);
+function lbTypePath(why) {
+  openModal(`<div class="pad" style="padding:22px;max-width:560px"><h2 style="margin:0 0 6px">📚 Add an audiobooks folder</h2>
+    <div class="muted" style="font-size:13px">${why ? esc('The folder window didn\'t open (' + why + '). ') : ''}Type the folder's full path on the Mac.</div>
+    <input id="lbPath" placeholder="/Users/you/Audiobooks" style="margin-top:10px">
+    <div class="row" style="margin-top:14px"><button class="primary" id="lbPathOk">Add</button><button id="lbPathNo" class="ghost">Cancel</button></div><div id="lbPathMsg" class="muted"></div></div>`);
+  $('#lbPathNo').onclick = closeModal;
+  $('#lbPathOk').onclick = async () => {
+    const r = await fetch('/books/choose?path=' + enc($('#lbPath').value.trim())).then(x => x.json()).catch(er => ({ error: er.message }));
+    if (r.error) { $('#lbPathMsg').textContent = r.error; return; }
+    closeModal(); await lbScan(true); bookLoad('book');
+  };
 }
-function absRender() {
-  const b = ABS.item; if (!b) return;
-  const live = radio.cur && radio.cur.feed && radio.cur.feed.abs === b.id ? absNowAt() : null;
-  const at = live != null ? live : b.at;
+window.xpBooksChanged = async () => { toast('Looking for audiobooks…'); await lbScan(true); if (S.view === 'radio' && String(radio.mode).startsWith('book')) bookLoad('book'); };
+function lbOpen(id) {
+  const b = LB.books.find(x => x.id === id); if (!b) return;
+  LB.book = b; radio.mode = 'bookopen'; lbRender();
+}
+const lbPartName = (b, f) => String(f.name).replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ');
+function lbRender() {
+  const b = LB.book; if (!b) return;
+  const p = lbPos()[b.id] || null, d = (p && p.d) || {};
+  const live = radio.cur && radio.cur.feed && radio.cur.feed.book === b.id;
   $('#radioNote').textContent = '';
-  $('#radioGrid').innerHTML = `<div class="podHead"><button id="bookBack" class="ghost">‹ Audiobooks</button><img src="${esc(absImg(b.id))}" alt="" onerror="this.remove()"><div class="grow" style="min-width:0"><h2 style="margin:0">${esc(b.title)}</h2>
-      <div class="muted">${esc(b.author)}${b.author ? ' · ' : ''}${b.chapters.length} chapters · ${fmtDur(b.dur)}${b.done ? ' · ✓ Finished' : at > 30 ? ' · ' + Math.round(at / b.dur * 100) + '% listened' : ''}</div>
-      <div class="muted" style="font-size:13px;margin-top:6px">${esc(b.desc)}</div>
-      <div class="row" style="margin-top:8px"><button id="absPlay" class="primary">${at > 30 ? '▶ Continue from ' + fmtDur(at) : '▶ Play from the start'}</button>${at > 30 ? '<button id="absStart">Start again</button>' : ''}</div></div></div>
-    <div class="dbEps podEps">${b.chapters.map((c, i) => { const cur = at >= c.start && at < c.end;
-      return `<button class="ep dbep" data-absch="${i}"><span class="grow" style="min-width:0;text-align:left"><b>${i + 1}. ${esc(c.title)}</b> ${at >= c.end - 5 ? '<span class="dbWatched">✓</span>' : cur ? '<span class="dbWatched">◀ you\'re here</span>' : ''}
-        <span class="de">${fmtDur(c.start)} · ${Math.max(1, Math.round((c.end - c.start) / 60))} min</span></span></button>`; }).join('')}</div>`;
-  if (TV.on) { tvTabindex($('#radioGrid')); setTimeout(() => tvFocus($('#absPlay') || $('#bookBack')), 30); }
+  $('#radioGrid').innerHTML = `<div class="podHead"><button id="bookBack" class="ghost">‹ Audiobooks</button>${b.cover ? `<img src="${esc(lbCover(b))}" alt="" onerror="this.remove()">` : ''}<div class="grow" style="min-width:0"><h2 style="margin:0">${esc(b.title)}</h2>
+      <div class="muted">${esc(b.author ? b.author + ' · ' : '')}${b.files.length} part${b.files.length === 1 ? '' : 's'}${p && p.done ? ' · ✓ Finished' : ''}</div>
+      <div class="row" style="margin-top:8px"><button id="lbPlay" class="primary">${p && !p.done ? `▶ Continue: part ${p.i + 1}${p.t > 5 ? ' at ' + fmtDur(p.t) : ''}` : '▶ Play from the start'}</button>${p ? '<button id="lbStart">Start again</button>' : ''}</div></div></div>
+    <div class="dbEps podEps">${b.files.map((f, i) => {
+      const here = p && !p.done && p.i === i;
+      return `<button class="ep dbep" data-lbpart="${i}"><span class="grow" style="min-width:0;text-align:left"><b>${i + 1}. ${esc(lbPartName(b, f))}</b> ${(p && (p.done || i < p.i)) ? '<span class="dbWatched">✓</span>' : here ? `<span class="dbWatched">${live ? '◀ playing' : '◀ you\'re here'}</span>` : ''}
+        <span class="de">${d[i] ? fmtDur(d[i]) : ''}</span>${here && d[i] ? `<span class="pbar dbpb"><i style="width:${Math.min(100, p.t / d[i] * 100)}%"></i></span>` : ''}</span></button>`; }).join('')}</div>`;
+  if (TV.on) { tvTabindex($('#radioGrid')); setTimeout(() => tvFocus($('#lbPlay') || $('#bookBack')), 30); }
 }
-/** Play the book from a point (seconds into the whole book). Starts a listening session on the server, like the official apps. */
-async function absPlayAt(at) {
-  const b = ABS.item; if (!b) return;
-  await absClose();
-  let sess = null;
-  try { sess = await absApi(`/api/items/${enc(b.id)}/play`, { method: 'POST', body: { forceDirectPlay: true, mediaPlayer: 'html5', deviceInfo: { clientName: 'Onesie', clientVersion: '1', deviceName: IS_APP ? 'Onesie app' : 'Onesie' } } }); }
-  catch (e) { /* progress won't sync this time, but she can still listen */ }
-  ABS.sess = sess && sess.id ? sess.id : null; ABS.lastSync = Date.now(); ABS.listened = 0;
-  absPlayTrack(b, at);
+function lbPlay(b, i, at) {
+  const f = b.files[i]; if (!f) return;
+  const ep = { guid: 'lb:' + b.id + ':' + i, i, title: lbPartName(b, f), url: f.url, img: b.cover ? lbCover(b) : '' };
+  lbSave(b.id, { i, t: at || 0, done: false });
+  podPlay(ep, { feedUrl: 'lb:' + b.id, book: b.id, name: b.title, img: b.cover ? lbCover(b) : '' }, at || 0);
 }
-function absPlayTrack(b, at) {
-  const tracks = b.tracks;
-  let i = tracks.findIndex(t => at >= t.startOffset && at < t.startOffset + t.duration);
-  if (i < 0) i = at >= b.dur ? tracks.length - 1 : 0;
-  const t = tracks[i];
-  const ch = b.chapters.find(c => at >= c.start && at < c.end);
-  const ep = { guid: 'abs:' + b.id + ':' + i, ti: i, off: t.startOffset, title: (ch && ch.title) || t.title || b.title,
-    url: absUrl(t.contentUrl) + (t.contentUrl.includes('?') ? '&' : '?') + 'token=' + enc(absCfg().token), dur: t.duration, img: absImg(b.id) };
-  podPlay(ep, { feedUrl: 'abs:' + b.id, abs: b.id, name: b.title, author: b.author, img: absImg(b.id) }, Math.max(0, at - t.startOffset));
+function lbSave(id, patch) {
+  const all = lbPos(), cur = all[id] || { d: {} };
+  all[id] = Object.assign(cur, patch, { u: Date.now() });
+  setStore('lbpos', all);
 }
-async function absSync(final) {
-  const at = absNowAt(); if (at == null || !ABS.sess || !ABS.item) return;
-  const now = Date.now();
-  if (!radioAudio.paused) ABS.listened += (now - ABS.lastSync) / 1000;
-  ABS.lastSync = now;
-  const listened = Math.round(ABS.listened); ABS.listened = 0;
-  ABS.item.at = at;
-  try { await absApi(`/api/session/${enc(ABS.sess)}/${final ? 'close' : 'sync'}`, { method: 'POST', body: { currentTime: at, timeListened: listened, duration: ABS.item.dur } }); } catch {}
-  if (final) ABS.sess = null;
-}
-async function absClose() { if (ABS.sess) await absSync(true); }
-setInterval(() => { if (ABS.sess && radio.cur && radio.cur.feed && radio.cur.feed.abs && !radioAudio.paused) absSync(false); }, 15000);
-radioAudio.addEventListener('pause', () => { if (ABS.sess && radio.cur && radio.cur.feed && radio.cur.feed.abs) absSync(false); });
-radioAudio.addEventListener('ended', () => {
-  const c = radio.cur; if (!c || !c.feed || !c.feed.abs) return;
-  const b = ABS.item && ABS.item.id === c.feed.abs ? ABS.item : null; if (!b) return;
-  const nx = b.tracks[(c.ep.ti || 0) + 1];
-  if (nx) { setTimeout(() => absPlayTrack(b, nx.startOffset + 0.01), 300); return; }
-  ABS.item.at = b.dur; absSync(true); toast('The end of ' + b.title, 4000);
-});
-// a chapter change inside one long file: keep the title on the top bar right
+const lbNow = () => { const c = radio.cur; return c && c.pod && c.feed && c.feed.book ? c : null; };
 radioAudio.addEventListener('timeupdate', () => {
-  const c = radio.cur; if (!c || !c.feed || !c.feed.abs || !ABS.item || ABS.item.id !== c.feed.abs) return;
-  const at = absNowAt(), ch = ABS.item.chapters.find(x => at >= x.start && at < x.end);
-  if (ch && c.name !== ch.title) { c.name = ch.title; c.ep.title = ch.title; radioBarUpdate(); }
+  const c = lbNow(); if (!c || Date.now() - LB.lastSave < 5000) return;
+  LB.lastSave = Date.now();
+  const t = radioAudio.currentTime || 0, d = radioAudio.duration;
+  const p = lbPos()[c.feed.book] || { d: {} }; const dd = Object.assign({}, p.d);
+  if (isFinite(d) && d > 0) dd[c.ep.i] = Math.round(d);
+  lbSave(c.feed.book, { i: c.ep.i, t: Math.floor(t), d: dd });
+});
+radioAudio.addEventListener('pause', () => { const c = lbNow(); if (c) lbSave(c.feed.book, { i: c.ep.i, t: Math.floor(radioAudio.currentTime || 0) }); });
+radioAudio.addEventListener('ended', () => {
+  const c = lbNow(); if (!c) return;
+  const b = LB.books.find(x => x.id === c.feed.book); if (!b) return;
+  if (c.ep.i + 1 < b.files.length) setTimeout(() => lbPlay(b, c.ep.i + 1, 0), 300);
+  else { lbSave(b.id, { i: 0, t: 0, done: true }); toast('The end of ' + b.title, 4000); }
+  if (radio.mode === 'bookopen' && LB.book && LB.book.id === b.id) setTimeout(lbRender, 400);
 });
 $('#radioGrid').addEventListener('click', e => {
-  const a = e.target.closest('[data-abs]'); if (a) { e.stopPropagation(); return absOpen(JSON.parse(a.dataset.abs)); }
-  const ch = e.target.closest('[data-absch]'); if (ch) { e.stopPropagation(); const c = ABS.item.chapters[+ch.dataset.absch]; return absPlayAt(c.start + 0.01); }
-  if (e.target.closest('#absPlay')) { e.stopPropagation(); const live = radio.cur && radio.cur.feed && radio.cur.feed.abs === ABS.item.id ? absNowAt() : null; return absPlayAt(live != null ? live : ABS.item.at); }
-  if (e.target.closest('#absStart')) { e.stopPropagation(); return absPlayAt(0); }
-  if (e.target.closest('#absConnect') || e.target.closest('#absSettings')) { e.stopPropagation(); return absSetup(); }
-  if (e.target.closest('#absAll')) { e.stopPropagation(); return absAll(); }
-  if (e.target.closest('#absRetry')) { e.stopPropagation(); return bookLoad('book'); }
+  const c = e.target.closest('[data-lb]'); if (c) { e.stopPropagation(); return lbOpen(c.dataset.lb); }
+  const pt = e.target.closest('[data-lbpart]'); if (pt) { e.stopPropagation(); return lbPlay(LB.book, +pt.dataset.lbpart, 0); }
+  if (e.target.closest('#bookBack')) { e.stopPropagation(); return bookLoad('book'); }
+  if (e.target.closest('#lbPlay')) {
+    e.stopPropagation(); const p = lbPos()[LB.book.id];
+    const live = lbNow(); if (live && live.feed.book === LB.book.id && radioAudio.paused) { radioAudio.play(); return; }
+    return p && !p.done ? lbPlay(LB.book, p.i, p.t) : lbPlay(LB.book, 0, 0);
+  }
+  if (e.target.closest('#lbStart')) { e.stopPropagation(); return lbPlay(LB.book, 0, 0); }
+  if (e.target.closest('#lbAdd')) { e.stopPropagation(); return lbAddFolder(); }
+  if (e.target.closest('#lbRescan')) { e.stopPropagation(); return window.xpBooksChanged(); }
+  if (e.target.closest('#lbDevice')) { e.stopPropagation(); nat('bookdevice').then(r => { if (r && r.error) toast(r.error, 5000); }).catch(er => toast(er.message)); return; }
+  const rm = e.target.closest('[data-lbrm]');
+  if (rm) {
+    e.stopPropagation();
+    askYes('Stop using this folder? Your audiobook files aren\'t deleted.', 'Stop using it').then(ok => ok && (IS_APP ? nat('bookremove', { id: rm.dataset.lbrm }) : fetch('/books/remove?path=' + enc(rm.dataset.lbrm)).then(r => r.json()))
+      .then(() => window.xpBooksChanged()).catch(er => toast(er.message)));
+  }
 }, true);
 
 /* =========================================================

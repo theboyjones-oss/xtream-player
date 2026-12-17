@@ -304,6 +304,7 @@ public class MainActivity extends Activity {
                     try { return serveFile(NativeExtras.fileFor(MainActivity.this, Long.parseLong(u.getQueryParameter("id"))), req.getRequestHeaders()); }
                     catch (Exception e) { return text(404, "Not found"); }
                 default:
+                    if (path.equals("/native/bookimg")) return bookImg(u);
                     if (path.startsWith("/native/")) return nativeCmd(path.substring(8), u);
                     if (path.startsWith("/rec/")) return recApi(path.substring(5), u, req.getRequestHeaders());
                     return text(404, "Not found");
@@ -374,6 +375,34 @@ public class MainActivity extends Activity {
                         try { startActivityForResult(i, 10); }
                         catch (Exception e) { saveToAppFolder(); }      // no "Save as" screen (some TVs): keep it in Onesie's folder
                     });
+                    break;
+                }
+                case "bookscan":          // audiobooks in the picked folders (and on the device, if asked)
+                    return json(200, Books.scan(this, in.optBoolean("rescan")));
+                case "bookpick": {        // choose a folder of audiobooks; xpBooksChanged() when done
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    if (i.resolveActivity(getPackageManager()) == null) {
+                        out.put("error", "This device has no folder chooser. Use “Find audiobooks on this device” instead, with your books in a folder called Audiobooks.");
+                        break;
+                    }
+                    runOnUiThread(() -> {
+                        try { startActivityForResult(i, 11); }
+                        catch (Exception e) { js("window.toast && toast('This device has no folder chooser. Use Find audiobooks on this device instead.', 5000)"); }
+                    });
+                    break;
+                }
+                case "bookdevice":        // look for audiobook folders on this device's own storage
+                    if (Books.hasAudioPermission(this)) {
+                        Books.prefs(this).edit().putBoolean("device", true).apply();
+                        Books.forget();
+                        js("window.xpBooksChanged && xpBooksChanged()");
+                    } else runOnUiThread(() -> requestPermissions(new String[]{Books.audioPermission()}, 12));
+                    break;
+                case "bookremove": {
+                    String id = in.optString("id");
+                    if ("device".equals(id)) Books.prefs(this).edit().putBoolean("device", false).apply();
+                    else try { getContentResolver().releasePersistableUriPermission(Uri.parse(id), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                    Books.forget();
                     break;
                 }
                 case "update":            // download the newest APK and open the installer
@@ -697,10 +726,43 @@ public class MainActivity extends Activity {
             pendingSave = null;
             return;
         }
+        if (req == 11) {
+            if (res == RESULT_OK && data != null && data.getData() != null) {
+                try { getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                Books.forget();
+                js("window.xpBooksChanged && xpBooksChanged()");
+            }
+            return;
+        }
         if (req == 9 && fileCallback != null) {
             fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             fileCallback = null;
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req != 12) return;
+        if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Books.prefs(this).edit().putBoolean("device", true).apply();
+            Books.forget();
+            js("window.xpBooksChanged && xpBooksChanged()");
+        } else js("window.toast && toast('Onesie needs permission to see audio files to find your audiobooks', 5000)");
+    }
+
+    /** An audiobook cover: a picture file in the book's folder, or the picture inside its first file. */
+    private WebResourceResponse bookImg(Uri u) {
+        String u2 = null;
+        try { u2 = new JSONObject(u.getQueryParameter("d")).optString("u"); } catch (Exception ignored) { }
+        byte[] b = Books.cover(this, u2);
+        if (b == null || b.length == 0) return text(404, "No cover");
+        String mime = b.length > 3 && (b[0] & 0xff) == 0x89 ? "image/png" : "image/jpeg";
+        WebResourceResponse r = new WebResourceResponse(mime, null, new java.io.ByteArrayInputStream(b));
+        java.util.Map<String, String> h = new java.util.HashMap<>();
+        h.put("Cache-Control", "max-age=86400");
+        r.setResponseHeaders(h);
+        return r;
     }
 
     /* ---------------- native fullscreen video ---------------- */

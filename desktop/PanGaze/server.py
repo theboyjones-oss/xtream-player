@@ -631,6 +631,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.rec_api(path[5:], {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()})
         if path == "/remote" or path.startswith("/remote/"):
             return self.remote(path, {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()})
+        if path.startswith("/books/"):
+            return self.books(path[7:], {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()})
         if path.startswith("/media/"):
             return self.media(path[7:], {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()})
         if path == "/openext":
@@ -884,6 +886,69 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 pass
 
     # ---------- My Media: folders on this Mac ----------
+    def books(self, action, q):
+        """Audiobooks: folders on this Mac. Each folder with audio files is a book; its files are the parts."""
+        local = self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+        roots = load_books()
+        if action == "choose":
+            if not local:
+                return self.send_json({"error": "Folders can only be added on the Mac itself"})
+            p = q.get("path", "").strip()
+            if not p:
+                if sys.platform != "darwin":
+                    return self.send_json({"error": "no folder window on this computer"})
+                try:
+                    r = subprocess.run(["osascript", "-e", "activate",
+                                        "-e", 'POSIX path of (choose folder with prompt "Choose the folder your audiobooks are in")'],
+                                       capture_output=True, text=True, timeout=600)
+                except Exception as ex:
+                    return self.send_json({"error": str(ex)})
+                if r.returncode != 0:
+                    return self.send_json({"cancel": True} if "-128" in (r.stderr or "") else {"error": (r.stderr or "the folder window failed").strip()[:200]})
+                p = r.stdout.strip()
+            p = os.path.realpath(os.path.expanduser(p))
+            if not os.path.isdir(p):
+                return self.send_json({"error": "That folder doesn't exist: %s" % p})
+            if p not in roots:
+                roots.append(p)
+                save_books(roots)
+            BOOKS_CACHE["at"] = 0
+            return self.send_json({"ok": True, "path": p, "name": os.path.basename(p.rstrip("/")) or p})
+        if action == "remove":
+            if not local:
+                return self.send_json({"error": "Folders can only be changed on the Mac itself"})
+            save_books([r for r in roots if r != q.get("path")])
+            BOOKS_CACHE["at"] = 0
+            return self.send_json({"ok": True})
+        if action == "list":
+            if q.get("rescan") or time.time() - BOOKS_CACHE["at"] > 120 or BOOKS_CACHE["roots"] != roots:
+                BOOKS_CACHE.update(at=time.time(), roots=list(roots), books=scan_books(roots))
+            out = []
+            for b in BOOKS_CACHE["books"]:
+                out.append({"id": b["id"], "title": b["title"], "author": b["author"],
+                            "cover": "/books/cover?id=%s" % b["id"] if b["cover"] else "",
+                            "files": [{"name": os.path.relpath(f, b["dir"]) if b.get("dir") else os.path.basename(f), "url": "/books/file?id=%s&i=%d" % (b["id"], i)} for i, f in enumerate(b["files"])]})
+            return self.send_json({"books": out, "roots": [{"id": r, "name": os.path.basename(r.rstrip("/")) or r} for r in roots]})
+        if action in ("file", "cover"):
+            b = next((x for x in BOOKS_CACHE["books"] if x["id"] == q.get("id")), None)
+            if not b:
+                BOOKS_CACHE.update(at=time.time(), roots=list(roots), books=scan_books(roots))
+                b = next((x for x in BOOKS_CACHE["books"] if x["id"] == q.get("id")), None)
+            if not b:
+                return self.send_text(404, "Not found")
+            if action == "cover":
+                if not b["cover"] or not os.path.isfile(b["cover"]):
+                    return self.send_text(404, "No cover")
+                return self.serve_file(b["cover"], mimetypes.guess_type(b["cover"])[0] or "image/jpeg")
+            try:
+                f = b["files"][int(q.get("i", "0"))]
+            except (ValueError, IndexError):
+                return self.send_text(404, "Not found")
+            if not os.path.isfile(f):
+                return self.send_text(404, "Not found")
+            return self.serve_file(f, mimetypes.guess_type(f)[0] or "audio/mpeg")
+        return self.send_text(404, "Not found")
+
     def media(self, action, q):
         roots = load_media()
         if action == "roots":
@@ -1699,6 +1764,88 @@ REMOTE_COND = threading.Condition()
 MEDIA_FILE = os.path.join(HERE, "xp-media.json")
 MEDIA_EXT = re.compile(r"\.(mkv|mp4|m4v|avi|mov|wmv|webm|ts|m2ts|mpg|mpeg|flv)$", re.I)
 mimetypes.add_type("video/x-matroska", ".mkv")
+
+
+BOOKS_FILE = os.path.join(HERE, "xp-books.json")
+BOOK_EXT = re.compile(r"\.(mp3|m4a|m4b|aac|ogg|oga|opus|flac|wav|wma|mka)$", re.I)
+BOOK_IMG = re.compile(r"\.(jpe?g|png|webp)$", re.I)
+BOOK_DISC = re.compile(r"^(cd|disc|disk|part|vol(ume)?)[\s._-]*\d+$", re.I)
+BOOKS_CACHE = {"at": 0, "roots": None, "books": []}
+mimetypes.add_type("audio/mp4", ".m4b")
+
+
+def load_books():
+    try:
+        with open(BOOKS_FILE, encoding="utf-8") as f:
+            return [r for r in json.load(f).get("roots", []) if isinstance(r, str)]
+    except (OSError, ValueError):
+        return []
+
+
+def save_books(roots):
+    with open(BOOKS_FILE, "w", encoding="utf-8") as f:
+        json.dump({"roots": roots}, f, indent=1)
+
+
+def _natkey(s):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
+
+
+def _book_names(folder, root):
+    """Title and author from the folder layout: Author/Title, or "Author - Title"."""
+    title = os.path.basename(folder.rstrip("/"))
+    parent = os.path.dirname(folder.rstrip("/"))
+    author = ""
+    if " - " in title:
+        author, title = [x.strip() for x in title.split(" - ", 1)]
+    elif os.path.realpath(parent) != os.path.realpath(root) and parent.startswith(root):
+        author = os.path.basename(parent)
+    return title, author
+
+
+def scan_books(roots):
+    books = []
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        groups = {}                       # book folder -> files (CD1/CD2 folders join their parent)
+        covers = {}
+        count = 0
+        for dp, dns, fns in os.walk(root):
+            dns[:] = sorted((d for d in dns if not d.startswith(".")), key=_natkey)
+            if dp[len(root):].count(os.sep) > 5:
+                dns[:] = []
+            home = os.path.dirname(dp) if BOOK_DISC.match(os.path.basename(dp)) and dp != root else dp
+            imgs = sorted((f for f in fns if BOOK_IMG.search(f) and not f.startswith(".")), key=lambda f: (not re.match(r"(cover|folder|front)", f, re.I), f.lower()))
+            if imgs and home not in covers:
+                covers[home] = os.path.join(dp, imgs[0])
+            auds = [f for f in fns if BOOK_EXT.search(f) and not f.startswith(".")]
+            each = len(auds) > 1 and all(f.lower().endswith(".m4b") for f in auds)
+            for fn in sorted(fns, key=_natkey):
+                if BOOK_EXT.search(fn) and not fn.startswith("."):
+                    full = os.path.join(dp, fn)
+                    if home == root or each:
+                        groups[full] = [full]     # a file straight in the chosen folder is a book by itself
+                    else:
+                        groups.setdefault(home, []).append(full)
+                    count += 1
+            if count > 20000:
+                break
+        for key, files in groups.items():
+            files.sort(key=lambda f: _natkey(os.path.relpath(f, key if os.path.isdir(key) else os.path.dirname(key))))
+            if os.path.isdir(key):
+                title, author = _book_names(key, root)
+            else:
+                title, author = os.path.splitext(os.path.basename(key))[0], ""
+                par = os.path.dirname(key)
+                if os.path.realpath(par) != os.path.realpath(root):
+                    author = os.path.basename(par)
+                if " - " in title:
+                    author, title = [x.strip() for x in title.split(" - ", 1)]
+            books.append({"dir": key if os.path.isdir(key) else None, "id": hashlib.sha1(key.encode("utf-8", "surrogateescape")).hexdigest()[:14], "title": title.replace("_", " "),
+                          "author": author.replace("_", " "), "cover": covers.get(key) if os.path.isdir(key) else None, "files": files})
+    books.sort(key=lambda b: (_natkey(b["author"] or b["title"]), _natkey(b["title"])))
+    return books
 
 
 def load_media():
