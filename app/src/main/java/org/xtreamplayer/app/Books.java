@@ -15,6 +15,7 @@ import android.provider.MediaStore;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,6 +66,15 @@ final class Books {
                 walk(cr, tree, rootId, "", null, null, null, 0, true, groups);
             } catch (Exception ignored) { }
         }
+        // audiobooks Onesie downloaded (leaving out ones still downloading)
+        try {
+            File dl = TorrentService.dir(ctx);
+            Set<String> busy = TorrentService.busy(ctx);
+            File[] top = dl.listFiles();
+            if (top != null && top.length > 0) {
+                for (File f : top) if (!busy.contains(f.getName())) walkFile(f, f.getName(), null, null, null, 1, groups, true);
+            }
+        } catch (Exception ignored) { }
         if (prefs(ctx).getBoolean("device", false) && hasAudioPermission(ctx)) {
             roots.put(new JSONObject().put("id", "device").put("name", "Found on this device"));
             try { deviceScan(ctx, groups); } catch (Exception ignored) { }
@@ -137,6 +147,56 @@ final class Books {
             boolean disc = !isRoot && DISC.matcher(d[1]).matches();
             walk(cr, tree, d[0], disc ? name : d[1], disc ? parentName : (isRoot ? null : name), disc ? key : null, disc ? d[1] : null,
                     depth + 1, false, groups);
+        }
+    }
+
+    /** The same rules for Onesie's own downloads folder (plain files). top = a download straight in the folder. */
+    private static void walkFile(File f, String name, String parentName, String home, String prefix, int depth, Map<String, Group> groups, boolean top) {
+        if (depth > 7 || groups.size() > 3000 || f.getName().startsWith(".")) return;
+        if (f.isFile()) {
+            if (top && AUDIO.matcher(f.getName()).matches()) {
+                Group g = new Group();
+                setNames(g, stripExt(f.getName()), null);
+                g.parts.add(new Part(f.getName(), Uri.fromFile(f).toString()));
+                groups.put("dl|" + f.getAbsolutePath(), g);
+            }
+            return;
+        }
+        File[] kids = f.listFiles();
+        if (kids == null) return;
+        List<File> dirs = new ArrayList<>(), audio = new ArrayList<>(), imgs = new ArrayList<>();
+        for (File k : kids) {
+            if (k.getName().startsWith(".")) continue;
+            if (k.isDirectory()) dirs.add(k);
+            else if (AUDIO.matcher(k.getName()).matches()) audio.add(k);
+            else if (IMG.matcher(k.getName()).matches()) imgs.add(k);
+        }
+        String key = home != null ? home : "dl|" + f.getAbsolutePath();
+        boolean eachOwn = audio.size() > 1;
+        for (File a : audio) if (!a.getName().toLowerCase().endsWith(".m4b")) { eachOwn = false; break; }
+        for (File a : audio) {
+            String uri = Uri.fromFile(a).toString();
+            if (eachOwn) {
+                Group g = new Group();
+                setNames(g, stripExt(a.getName()), name);
+                g.parts.add(new Part(a.getName(), uri));
+                groups.put("dl|" + a.getAbsolutePath(), g);
+            } else {
+                Group g = groups.get(key);
+                if (g == null) { g = new Group(); setNames(g, name, parentName); groups.put(key, g); }
+                g.parts.add(new Part(prefix != null ? prefix + "/" + a.getName() : a.getName(), uri));
+            }
+        }
+        if (!imgs.isEmpty()) {
+            Group g = groups.get(key);
+            if (g != null && g.cover == null) {
+                imgs.sort((x, y) -> Boolean.compare(!x.getName().toLowerCase().matches("^(cover|folder|front).*"), !y.getName().toLowerCase().matches("^(cover|folder|front).*")));
+                g.cover = Uri.fromFile(imgs.get(0)).toString();
+            }
+        }
+        for (File d : dirs) {
+            boolean disc = DISC.matcher(d.getName()).matches();
+            walkFile(d, disc ? name : d.getName(), disc ? parentName : name, disc ? key : null, disc ? d.getName() : null, depth + 1, groups, false);
         }
     }
 

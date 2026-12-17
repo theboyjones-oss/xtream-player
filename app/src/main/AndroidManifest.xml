@@ -7,6 +7,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- radio and podcasts keep playing in the background -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -67,6 +68,20 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="xtreamplayer" android:host="resume" />
             </intent-filter>
+            <!-- magnet links and .torrent files: download audiobooks into Onesie -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="magnet" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/x-bittorrent" />
+            </intent-filter>
             <!-- "Search for … on Onesie" (Google Assistant / system search) -->
             <intent-filter>
                 <action android:name="android.intent.action.SEARCH" />
@@ -92,6 +107,10 @@
             android:theme="@style/AppTheme"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density" />
 
+        <service
+            android:name=".TorrentService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <service
             android:name=".RecordingService"
             android:exported="false"

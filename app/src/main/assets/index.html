@@ -766,7 +766,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 17 Dec 2026 (c)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 17 Dec 2026 (d)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1210,7 +1210,7 @@ window.xpBack = function () {
   if (S.acc && S.view === 'debrid' && DB.detail) { dbBack(); return true; }
   if (S.acc && S.view === 'media' && MX.stack.length > 1) { MX.stack.pop(); mediaRender(); if (TV.on) setTimeout(() => tvFocusFirst(), 30); return true; }
   if (S.acc && S.view === 'radio' && radio.mode === 'podfeed') { podLoad('pod'); return true; }
-  if (S.acc && S.view === 'radio' && radio.mode === 'bookopen') { bookLoad('book'); return true; }
+  if (S.acc && S.view === 'radio' && (radio.mode === 'bookopen' || radio.mode === 'bookdl')) { bookLoad('book'); return true; }
   if (S.acc && S.view === 'debrid' && DB.tab !== 'home') { $('#search').value = ''; dbTab('home'); if (TV.on) setTimeout(() => tvFocusFirst(), 300); return true; }
   if (S.acc && S.view === 'live' && liveBackStep()) return true;
   if (S.acc && S.view !== 'home') { switchView('home'); if (TV.on) setTimeout(() => tvFocusFirst(), 50); return true; }
@@ -7288,7 +7288,7 @@ async function bookLoad(mode, q) {
     let list = LB.books;
     if (mode === 'booksearch' && q) { const n = q.toLowerCase(); list = list.filter(b => (b.title + ' ' + (b.author || '')).toLowerCase().includes(n)); }
     const cont = mode === 'booksearch' ? [] : list.filter(b => pos[b.id] && !pos[b.id].done).sort((x, y) => pos[y.id].u - pos[x.id].u);
-    const tools = `<div class="podH" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button id="lbAdd">＋ Add a folder</button>${IS_APP ? '<button id="lbDevice" class="ghost">Find audiobooks on this device</button>' : ''}<button id="lbRescan" class="ghost">${LB.scanning ? 'Looking…' : '↻ Look again'}</button></div>`;
+    const tools = `<div class="podH" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button id="lbAdd">＋ Add a folder</button>${IS_APP ? '<button id="lbDl">⬇ Downloads</button><button id="lbDevice" class="ghost">Find audiobooks on this device</button>' : ''}<button id="lbRescan" class="ghost">${LB.scanning ? 'Looking…' : '↻ Look again'}</button></div>`;
     grid.innerHTML = (cont.length ? `<h3 class="podH">Continue listening</h3>${cont.map(lbCard).join('')}` : '')
       + (list.length ? `<h3 class="podH">${mode === 'booksearch' ? 'Matching audiobooks' : 'All audiobooks'} <span class="muted" style="font-size:12px;font-weight:400">${list.length}</span></h3>${list.map(lbCard).join('')}` : '')
       + tools + lbFolders();
@@ -7388,6 +7388,7 @@ $('#radioGrid').addEventListener('click', e => {
   if (e.target.closest('#lbStart')) { e.stopPropagation(); return lbPlay(LB.book, 0, 0); }
   if (e.target.closest('#lbAdd')) { e.stopPropagation(); return lbAddFolder(); }
   if (e.target.closest('#lbRescan')) { e.stopPropagation(); return window.xpBooksChanged(); }
+  if (e.target.closest('#lbDl')) { e.stopPropagation(); return tdOpen(); }
   if (e.target.closest('#lbDevice')) { e.stopPropagation(); nat('bookdevice').then(r => { if (r && r.error) toast(r.error, 5000); }).catch(er => toast(er.message)); return; }
   const rm = e.target.closest('[data-lbrm]');
   if (rm) {
@@ -7396,6 +7397,92 @@ $('#radioGrid').addEventListener('click', e => {
       .then(() => window.xpBooksChanged()).catch(er => toast(er.message)));
   }
 }, true);
+
+/* =========================================================
+   Audiobook downloads (Android): magnet links and .torrent files, downloaded by the app into
+   its Audiobooks folder. Only audio, pictures and text are fetched. Finished books join the list.
+   ========================================================= */
+const TD = { t: 0 };
+const tdSize = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.round((b || 0) / 1e3) + ' KB';
+function tdOpen() {
+  radio.mode = 'bookdl';
+  $('#radioNote').textContent = '';
+  $('#radioGrid').innerHTML = `<div class="podHead" style="display:block"><button id="bookBack" class="ghost">‹ Audiobooks</button>
+    <h2 style="margin:8px 0 4px">⬇ Download audiobooks</h2>
+    <div class="muted" style="font-size:13px">Paste a magnet link or a .torrent web address, or open a .torrent file. Only the audio, pictures and text in it are downloaded, and finished books appear in your audiobooks. LibriVox has a free torrent for every one of its books.</div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><input id="tdLink" placeholder="magnet:?xt=… or https://…/book.torrent" style="flex:1;min-width:240px">
+      <button id="tdAdd" class="primary">Download</button><button id="tdFile">Open a .torrent file</button>
+      <input id="tdPick" type="file" accept=".torrent,application/x-bittorrent" style="display:none"></div></div>
+    <div id="tdList" class="dbEps podEps" style="margin-top:12px"></div>`;
+  $('#tdAdd').onclick = () => tdAdd($('#tdLink').value.trim());
+  $('#tdLink').onkeydown = ev => { if (ev.key === 'Enter') tdAdd($('#tdLink').value.trim()); };
+  $('#tdFile').onclick = () => $('#tdPick').click();
+  $('#tdPick').onchange = () => {
+    const f = $('#tdPick').files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => tdSend({ b64: String(r.result).split(',')[1] || '' });
+    r.readAsDataURL(f);
+  };
+  if (TV.on) tvTabindex($('#radioGrid'));
+  tdTick();
+}
+function tdAdd(v) {
+  if (!v) return toast('Paste a magnet link or a .torrent web address first');
+  if (/^magnet:/i.test(v)) return tdSend({ magnet: v });
+  if (/^https?:\/\//i.test(v)) return tdSend({ url: v });
+  toast('That doesn\'t look like a magnet link or a web address', 4000);
+}
+async function tdSend(d) {
+  try {
+    const r = await nat('tor', Object.assign({ cmd: 'add' }, d));
+    if (r && r.ok === false) throw new Error(r.error || 'couldn\'t add it');
+    if ($('#tdLink')) $('#tdLink').value = '';
+    toast('Download started'); tdTick();
+  } catch (e) { toast('Couldn\'t start that download: ' + e.message, 5000); }
+}
+async function tdTick() {
+  clearTimeout(TD.t);
+  if (radio.mode !== 'bookdl' || S.view !== 'radio' || !$('#tdList')) return;
+  try {
+    const r = await nat('tor', { cmd: 'list' });
+    const l = (r && r.list) || [];
+    const box = $('#tdList'); if (!box) return;
+    const focusId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.tdid + ':' + document.activeElement.dataset.tda : '';
+    box.innerHTML = l.length ? l.slice().reverse().map(t => {
+      const pct = Math.floor((t.progress || 0) * 100);
+      const st = t.done ? '✓ Downloaded' : t.paused ? '⏸ Paused' : t.state || 'Waiting';
+      const info = [st, t.size ? `${tdSize(t.have)} of ${tdSize(t.size)}` : '', !t.done && !t.paused && t.down ? tdSize(t.down) + '/s' : '', !t.done && !t.paused && t.peers != null ? t.peers + ' peers' : ''].filter(Boolean).join(' · ');
+      return `<div class="ep dbep" style="display:flex;gap:10px;align-items:center"><span class="grow" style="min-width:0;text-align:left"><b class="ellip" style="display:block">${esc(t.name || 'Download')}</b>
+        <span class="de">${esc(info)}${t.done ? '' : ' · ' + pct + '%'}</span>${t.done ? '' : `<span class="pbar dbpb"><i style="width:${pct}%"></i></span>`}</span>
+        ${t.done ? '' : `<button data-tdid="${esc(t.id)}" data-tda="${t.paused ? 'resume' : 'pause'}">${t.paused ? '▶ Resume' : '⏸ Pause'}</button>`}
+        <button data-tdid="${esc(t.id)}" data-tda="remove" class="ghost">✕</button></div>`; }).join('')
+      : '<div class="muted">Nothing downloading.</div>';
+    if (focusId) { const el = box.querySelector(`[data-tdid="${CSS.escape(focusId.split(':')[0])}"][data-tda="${focusId.split(':')[1]}"]`); if (el) el.focus(); }
+    if (TV.on) tvTabindex($('#radioGrid'));
+  } catch (e) { const box = $('#tdList'); if (box) box.innerHTML = '<div class="muted">Couldn\'t read the downloads: ' + esc(e.message) + '</div>'; }
+  TD.t = setTimeout(tdTick, 2000);
+}
+$('#radioGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-tda]'); if (!b) return;
+  e.stopPropagation();
+  const id = b.dataset.tdid, a = b.dataset.tda;
+  if (a === 'remove') {
+    openModal(`<div class="pad" style="padding:22px;max-width:520px"><div style="font-size:15px">Remove this download?</div>
+      <div class="row" style="margin-top:16px;gap:10px;justify-content:flex-end;flex-wrap:wrap"><button id="tdNo">Cancel</button><button id="tdKeep">Remove, keep the files</button><button class="primary" id="tdDel">Remove and delete the files</button></div></div>`);
+    const go = files => { closeModal(); nat('tor', { cmd: 'remove', id, files }).then(() => { tdTick(); window.xpBooksChanged && files && lbScan(true); }).catch(er => toast(er.message)); };
+    $('#tdNo').onclick = closeModal; $('#tdKeep').onclick = () => go(false); $('#tdDel').onclick = () => go(true);
+    return;
+  }
+  nat('tor', { cmd: a, id }).then(tdTick).catch(er => toast(er.message));
+}, true);
+window.xpTorrentDone = name => {
+  toast('⬇ Downloaded: ' + name + '. It\'s in your audiobooks now.', 5000);
+  lbScan(true).then(() => { if (S.view === 'radio' && (radio.mode === 'book' || radio.mode === 'booksearch')) bookLoad(radio.mode); });
+};
+window.xpTorrentAdded = () => {
+  toast('Download started');
+  if (S.acc) { try { switchView('radio'); } catch {} setTimeout(() => { radioLoad('book'); setTimeout(tdOpen, 300); }, 300); }
+};
 
 /* =========================================================
    Skip intro: set it once per series, skipped on every episode

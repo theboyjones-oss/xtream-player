@@ -71,4 +71,9 @@ dependencies {
     implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1'
     // mpv (libmpv + FFmpeg): the second player, for anything ExoPlayer can't play. GPL-3.0.
     implementation 'dev.jdtech.mpv:libmpv:1.1.0'
+    // libtorrent (via libtorrent4j): audiobook downloads from magnet links and .torrent files
+    def lt4j = '2.1.0-38'
+    implementation "org.libtorrent4j:libtorrent4j:$lt4j"
+    implementation "org.libtorrent4j:libtorrent4j-android-arm64:$lt4j"
+    implementation "org.libtorrent4j:libtorrent4j-android-arm:$lt4j"
 }

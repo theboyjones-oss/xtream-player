@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
         web.requestFocus();
         if (Recorder.get(this).hasPending() || Recorder.get(this).hasRules()) RecordingService.ensure(this);
         if (saved == null) handleIntent(getIntent());
+        TorrentService.resumeAll(this);
     }
 
     /* ---------------- recordings API (same as server.py's /rec/...) ---------------- */
@@ -253,6 +254,29 @@ public class MainActivity extends Activity {
     private void handleIntent(Intent i) {
         if (i == null) return;
         Uri d = i.getData();
+        // a magnet link or .torrent file opened with Onesie: download it into Audiobooks
+        if (d != null && ("magnet".equals(d.getScheme()) || "content".equals(d.getScheme()) || "file".equals(d.getScheme()))
+                && Intent.ACTION_VIEW.equals(i.getAction())) {
+            new Thread(() -> {
+                try {
+                    byte[] t = null;
+                    if (!"magnet".equals(d.getScheme())) {
+                        try (java.io.InputStream in = getContentResolver().openInputStream(d)) {
+                            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                            byte[] buf = new byte[16384];
+                            int n;
+                            while (in != null && (n = in.read(buf)) > 0 && bo.size() < 20_000_000) bo.write(buf, 0, n);
+                            t = bo.toByteArray();
+                        }
+                    }
+                    TorrentService.add(this, "magnet".equals(d.getScheme()) ? d.toString() : null, t);
+                    web.postDelayed(() -> js("window.xpTorrentAdded && xpTorrentAdded()"), 1200);
+                } catch (Exception e) {
+                    web.post(() -> js("window.toast && toast(" + JSONObject.quote("Couldn't add that download: " + e.getMessage()) + ", 5000)"));
+                }
+            }).start();
+            return;
+        }
         if (d != null && "xtreamplayer".equals(d.getScheme()) && "resume".equals(d.getHost()) && d.getQueryParameter("k") != null)
             web.postDelayed(() -> js("window.xpOpenResume && xpOpenResume(" + JSONObject.quote(d.getQueryParameter("k")) + ")"), 600);
         String q = i.getStringExtra(android.app.SearchManager.QUERY);
@@ -375,6 +399,18 @@ public class MainActivity extends Activity {
                         try { startActivityForResult(i, 10); }
                         catch (Exception e) { saveToAppFolder(); }      // no "Save as" screen (some TVs): keep it in Onesie's folder
                     });
+                    break;
+                }
+                case "tor": {             // audiobook downloads (torrents)
+                    String c = in.optString("cmd");
+                    if ("list".equals(c)) out.put("list", TorrentService.list(this));
+                    else if ("add".equals(c)) {
+                        byte[] t = in.optString("b64").isEmpty() ? null : android.util.Base64.decode(in.optString("b64"), android.util.Base64.DEFAULT);
+                        if (t == null && in.optString("url").startsWith("http")) t = download(in.optString("url"));
+                        out.put("id", TorrentService.add(this, in.optString("magnet", null), t));
+                    } else if ("pause".equals(c)) TorrentService.pause(this, in.optString("id"), true);
+                    else if ("resume".equals(c)) TorrentService.pause(this, in.optString("id"), false);
+                    else if ("remove".equals(c)) TorrentService.remove(this, in.optString("id"), in.optBoolean("files"));
                     break;
                 }
                 case "bookscan":          // audiobooks in the picked folders (and on the device, if asked)
@@ -749,6 +785,21 @@ public class MainActivity extends Activity {
             Books.forget();
             js("window.xpBooksChanged && xpBooksChanged()");
         } else js("window.toast && toast('Onesie needs permission to see audio files to find your audiobooks', 5000)");
+    }
+
+    /** A .torrent file from the web (small: at most 20 MB). */
+    private static byte[] download(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setRequestProperty("User-Agent", "Onesie/1.0");
+        try (InputStream in = c.getInputStream()) {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0 && bo.size() < 20_000_000) bo.write(buf, 0, n);
+            return bo.toByteArray();
+        } finally { c.disconnect(); }
     }
 
     /** An audiobook cover: a picture file in the book's folder, or the picture inside its first file. */
