@@ -747,6 +747,103 @@ body.tv .hlpB{font-size:17px}
 .orbPeekRow .nTop b,.orbPeekRow .ct{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .orbPeekRow .card{min-width:0;overflow:hidden}
 .orbPeekRow{display:flex;gap:14px;overflow-x:auto;padding:6px 6px 10px;scrollbar-width:none}.orbPeekRow>.card{flex:none}
+
+/* =========================================================
+   Orbit look (Settings → Home screen → Orbit): deep-space background with a slow orbit,
+   glass panels, pill buttons, round logos and soft accent glows on every screen.
+   ========================================================= */
+body.orbit{--bg:#060914;--deep:#04060e;--panel:rgba(14,20,38,.86);--panel2:rgba(30,40,70,.78);--raise:rgba(36,48,84,.85);--line:rgba(150,175,255,.13);--div:rgba(150,175,255,.07);--div2:rgba(150,175,255,.09);
+  --edge:rgba(150,175,255,.2);--toast:rgba(16,22,42,.92);--hover:color-mix(in srgb,var(--accent) 55%,transparent);--violet:#8b5cf6;--glow:0 0 0 2px var(--accent),0 0 26px color-mix(in srgb,var(--accent) 55%,transparent);
+  background:radial-gradient(1100px 760px at 12% -12%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 62%),radial-gradient(1000px 760px at 108% 28%,rgba(139,92,246,.17),transparent 62%),radial-gradient(900px 600px at 45% 125%,rgba(0,170,255,.12),transparent 62%),#060914;background-attachment:fixed}
+html:has(body.orbit){background:#060914}
+body.orbit::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.55;background-image:
+  radial-gradient(1.2px 1.2px at 8% 22%,#fff 50%,transparent),radial-gradient(1px 1px at 23% 64%,#cfe 50%,transparent),radial-gradient(1.4px 1.4px at 37% 12%,#fff 50%,transparent),
+  radial-gradient(1px 1px at 52% 81%,#dff 50%,transparent),radial-gradient(1.3px 1.3px at 66% 33%,#fff 50%,transparent),radial-gradient(1px 1px at 79% 72%,#eef 50%,transparent),
+  radial-gradient(1.2px 1.2px at 91% 14%,#fff 50%,transparent),radial-gradient(1px 1px at 14% 90%,#fff 50%,transparent),radial-gradient(1px 1px at 72% 52%,#fff 50%,transparent),radial-gradient(1.1px 1.1px at 44% 44%,#fff 50%,transparent)}
+body.orbit::after{content:'';position:fixed;width:150vmax;height:150vmax;right:-75vmax;bottom:-95vmax;border-radius:50%;pointer-events:none;z-index:0;
+  border:1px dashed color-mix(in srgb,var(--accent) 30%,transparent);box-shadow:0 0 0 18vmax rgba(139,92,246,.025),0 0 0 36vmax rgba(0,170,255,.02);animation:orbSpin 240s linear infinite}
+@keyframes orbSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){body.orbit::after{animation:none}}
+body.orbit #app,body.orbit #login{position:relative;z-index:1}
+body.orbit main,body.orbit .view,body.orbit #catalog,body.orbit #guideScroll{background:transparent}
+/* header */
+body.orbit header{background:rgba(8,12,26,.62);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border-bottom:1px solid transparent;
+  border-image:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 60%,transparent),rgba(139,92,246,.6),transparent) 1}
+body.orbit .tabs button{border-radius:999px;padding:8px 16px;transition:background .2s,color .2s,box-shadow .2s}
+body.orbit .tabs button.on{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 45%,var(--violet)));color:#fff;box-shadow:0 0 22px color-mix(in srgb,var(--accent) 45%,transparent)}
+body.orbit .logo{border-radius:50%;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 55%,transparent)}
+body.orbit .wm b{background:linear-gradient(90deg,var(--accent),var(--violet));-webkit-background-clip:text;background-clip:text}
+/* buttons and fields */
+body.orbit button{border-radius:999px;background:rgba(40,52,90,.55);border-color:var(--line);transition:box-shadow .2s,border-color .2s,transform .15s}
+body.orbit button:hover{border-color:var(--hover);box-shadow:0 0 16px color-mix(in srgb,var(--accent) 25%,transparent)}
+body.orbit button.primary{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 40%,var(--violet)));border-color:transparent;box-shadow:0 6px 24px color-mix(in srgb,var(--accent) 40%,transparent)}
+body.orbit button.ghost{background:transparent}
+body.orbit input,body.orbit select,body.orbit textarea{background:rgba(6,10,22,.7);border-color:var(--line);border-radius:14px}
+body.orbit input:focus,body.orbit select:focus,body.orbit textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+body.orbit #search{border-radius:999px;padding-left:16px}
+/* side lists (categories) */
+body.orbit .side{background:rgba(10,15,30,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-right:1px solid var(--line);padding:6px}
+body.orbit .cat{border-left:0;border-radius:14px;margin:2px 0;padding:10px 14px;transition:background .2s,box-shadow .2s}
+body.orbit .cat:hover{background:rgba(60,80,140,.25)}
+body.orbit .cat.on{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 80%,transparent),color-mix(in srgb,var(--violet) 55%,transparent));color:#fff;box-shadow:0 0 20px color-mix(in srgb,var(--accent) 35%,transparent)}
+body.orbit .cat.on .n{color:#ffffffcc}
+/* channel list */
+body.orbit #chanCol{background:rgba(8,12,26,.4);border-right:1px solid var(--line)}
+body.orbit .colHead{border-bottom:1px solid var(--line)}
+body.orbit .ch{border-bottom:0;border-radius:16px;margin:3px 6px;padding:9px 10px;transition:background .2s,box-shadow .2s}
+body.orbit .ch:hover{background:rgba(60,80,140,.22)}
+body.orbit .ch.on{background:color-mix(in srgb,var(--accent) 18%,rgba(20,28,52,.8));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent),0 0 22px color-mix(in srgb,var(--accent) 22%,transparent)}
+body.orbit .ch img,body.orbit .ch .ph,body.orbit .g-ch img,body.orbit .ncard .nTop img,body.orbit .card.chcard .clogo{border-radius:50%;background:rgba(255,255,255,.06);box-shadow:0 0 0 2px rgba(150,175,255,.18);object-fit:contain}
+body.orbit .ini,body.orbit .g-ch .ini{border-radius:50%}
+body.orbit .ch.on img{box-shadow:0 0 0 2px var(--accent),0 0 14px color-mix(in srgb,var(--accent) 60%,transparent)}
+/* progress bars */
+body.orbit .bar,body.orbit .card .pbar,body.orbit .pbar{background:rgba(150,175,255,.14);border-radius:999px;overflow:hidden}
+body.orbit .bar i,body.orbit .card .pbar i,body.orbit .pbar i,body.orbit .orbPeek .pbar i{background:linear-gradient(90deg,var(--accent),var(--violet));box-shadow:0 0 10px color-mix(in srgb,var(--accent) 70%,transparent);border-radius:999px}
+/* player and programme info */
+body.orbit:not(.theater) #playerWrap{border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px var(--line),0 18px 60px rgba(0,0,0,.55),0 0 50px color-mix(in srgb,var(--accent) 14%,transparent);margin:10px auto;width:calc(100% - 20px)}
+body.orbit #info{background:transparent;border-bottom:1px solid var(--line)}
+body.orbit #days button,body.orbit #cuDays button,body.orbit .seasons button,body.orbit .segs button,body.orbit .chips button{border-radius:999px}
+body.orbit #days button.on,body.orbit #cuDays button.on,body.orbit .seasons button.on,body.orbit .segs button.on,body.orbit .chips button.on{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 45%,var(--violet)));color:#fff;border-color:transparent;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 40%,transparent)}
+body.orbit .pg{border-radius:14px}
+body.orbit .pg.now{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
+/* guide grid */
+body.orbit .g-head,body.orbit .g-corner{background:rgba(8,12,26,.92);backdrop-filter:blur(12px)}
+body.orbit .g-ch{background:#0a0f1e}
+body.orbit .g-p{border-radius:12px;background:rgba(30,42,74,.6);border-color:var(--line)}
+body.orbit .g-p:hover{border-color:var(--hover);box-shadow:0 0 14px color-mix(in srgb,var(--accent) 25%,transparent)}
+body.orbit .g-p.now{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 38%,rgba(20,30,60,.9)),color-mix(in srgb,var(--violet) 28%,rgba(20,30,60,.9)));border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
+body.orbit .g-now{background:var(--accent);box-shadow:0 0 12px var(--accent)}
+/* films and series */
+body.orbit .tile{border-radius:20px;background:rgba(14,20,40,.7);border-color:var(--line);transition:transform .2s,box-shadow .2s}
+body.orbit .tile:hover{transform:translateY(-4px);box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 0 2px color-mix(in srgb,var(--accent) 60%,transparent)}
+body.orbit .tile .po{border-radius:20px 20px 0 0}
+/* home and search cards */
+body.orbit .card{background:linear-gradient(160deg,rgba(32,44,80,.62),rgba(12,18,36,.72));border-color:var(--line);border-radius:22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .2s,box-shadow .2s}
+body.orbit .card:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent),0 14px 36px rgba(0,0,0,.45)}
+body.orbit .sr-it,body.orbit .mvp-it,body.orbit .cu-it,body.orbit .ep{border-radius:16px}
+body.orbit .hrowHead h3::before,body.orbit .srHead h2::before,body.orbit .orbPeekHead::before,body.orbit .podH>b:first-child::before{content:'';display:inline-block;width:.55em;height:.55em;border-radius:50%;margin-right:.5em;vertical-align:.08em;
+  background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent),0 0 14px var(--accent)}
+/* radio, podcasts and audiobooks */
+body.orbit .rcard{border-radius:22px;background:linear-gradient(160deg,rgba(32,44,80,.6),rgba(12,18,36,.7));border-color:var(--line)}
+body.orbit .rcard.on{box-shadow:0 0 0 2px var(--accent),0 0 24px color-mix(in srgb,var(--accent) 40%,transparent)}
+body.orbit .rlogo{border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px rgba(150,175,255,.18)}
+body.orbit .rcard:hover .rlogo,body.orbit .rcard.on .rlogo{box-shadow:0 0 0 2px var(--accent),0 0 16px color-mix(in srgb,var(--accent) 55%,transparent)}
+body.orbit #radioBar,body.orbit #hdrRadio,body.orbit #miniBar,body.orbit #mcastBar{background:rgba(12,18,36,.8);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--edge);border-radius:999px}
+body.orbit .podHead img{border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.5),0 0 30px color-mix(in srgb,var(--accent) 20%,transparent)}
+/* multi-view */
+body.orbit .mv-tile{border-radius:18px;overflow:hidden}
+body.orbit .mv-tile.active{box-shadow:0 0 0 3px var(--accent),0 0 30px color-mix(in srgb,var(--accent) 45%,transparent)}
+/* windows, settings and messages */
+body.orbit .modal{background:radial-gradient(circle at 50% 30%,rgba(20,30,70,.55),rgba(0,0,0,.78));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+body.orbit .sheet{background:linear-gradient(170deg,rgba(26,36,68,.92),rgba(8,12,26,.95));border:1px solid var(--edge);border-radius:28px;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 60px color-mix(in srgb,var(--accent) 12%,transparent)}
+body.orbit #toast{border-radius:999px;background:rgba(14,20,40,.92);backdrop-filter:blur(16px);border:1px solid var(--edge);box-shadow:0 10px 40px rgba(0,0,0,.5),0 0 24px color-mix(in srgb,var(--accent) 22%,transparent)}
+body.orbit #pgLoad{background:radial-gradient(circle,rgba(16,24,56,.85),rgba(2,4,10,.96))}
+/* sign-in screen */
+body.orbit #login .lcard{background:linear-gradient(160deg,rgba(30,42,78,.7),rgba(10,14,30,.85));border:1px solid var(--edge);border-radius:30px;backdrop-filter:blur(16px);box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 60px color-mix(in srgb,var(--accent) 14%,transparent)}
+/* remote focus: a glowing ring everywhere */
+body.orbit.tv :is(button,.card,.tile,.ch,.cat,.g-p,.rcard,.ep,.sr-it,.mvp-it,.cu-it,.pg,input,select):focus{outline:none;box-shadow:var(--glow) !important}
+body.orbit.tv .tile:focus,body.orbit.tv .card:focus,body.orbit.tv .rcard:focus{transform:scale(1.05)}
+body.orbit ::-webkit-scrollbar-thumb{background:rgba(150,175,255,.22);border-color:transparent;border-radius:999px}
 </style>
 </head>
 <body>
@@ -791,7 +888,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 18 Dec 2026 (b)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 18 Dec 2026 (c)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -3038,7 +3135,7 @@ function openSettings() {
         <option value="large" ${st.tvScale === 'large' ? 'selected' : ''}>Large (bigger text)</option></select></div>
       <div><label>Theme</label><select id="sPalette">${Object.entries(PALETTES).map(([k, p]) => `<option value="${k}" ${(st.palette || 'original') === k ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
       <div><label>Accent colour</label><select id="sTheme"><option value="auto" ${st.theme === 'auto' ? 'selected' : ''}>Theme's own</option>${Object.keys(THEMES).map(k => `<option value="${k}" ${(st.theme || 'blue') === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></div>
-      <div><label>Home screen</label><select id="sHome"><option value="tiles" ${st.homeStyle !== 'orbit' ? 'selected' : ''}>Tiles and rows (standard)</option><option value="orbit" ${st.homeStyle === 'orbit' ? 'selected' : ''}>Orbit (sections on a ring)</option></select></div>
+      <div><label>Home screen</label><select id="sHome"><option value="tiles" ${st.homeStyle !== 'orbit' ? 'selected' : ''}>Tiles and rows (standard)</option><option value="orbit" ${st.homeStyle === 'orbit' ? 'selected' : ''}>Orbit (sections on a ring, and the Orbit look on every screen)</option></select></div>
       <div><label>Full screen when Onesie opens</label><select id="sFs">${IS_APP ? `<option value="auto" ${(st.fullscreen || 'auto') !== 'off' ? 'selected' : ''}>Yes (hide the phone's bars)</option><option value="off" ${st.fullscreen === 'off' ? 'selected' : ''}>No</option>`
         : `<option value="auto" ${(st.fullscreen || 'auto') === 'auto' ? 'selected' : ''}>In Firefox</option><option value="on" ${st.fullscreen === 'on' ? 'selected' : ''}>In every browser</option><option value="off" ${st.fullscreen === 'off' ? 'selected' : ''}>Never</option>`}</select></div>
       <div><label>Background</label><select id="sBg"><option value="dark" ${st.bg !== 'oled' ? 'selected' : ''}>Dark grey</option><option value="oled" ${st.bg === 'oled' ? 'selected' : ''}>Black (best on OLED TVs &amp; phones)</option></select></div>
@@ -7794,6 +7891,7 @@ const PALETTES = {
 let themePreview = false;
 function applyTheme(st) {
   st = st || S.settings; const r = document.documentElement.style;
+  document.body.classList.toggle('orbit', st.homeStyle === 'orbit');
   const P = PALETTES[st.palette] || PALETTES.original;
   for (const k of ['bg', 'panel', 'panel2', 'line', 'text', 'muted', 'deep', 'track', 'thumb', 'sel', 'sel2', 'div', 'div2', 'edge', 'faint', 'faint2', 'hover', 'raise', 'toast', 'glass', 'on', 'pnow', 'gnow', 'gnowb']) r.setProperty('--' + k, P[k]);
   const [a, d] = (st.theme && st.theme !== 'auto' && THEMES[st.theme]) ? THEMES[st.theme] : P.accent;
