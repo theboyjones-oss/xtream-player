@@ -731,21 +731,22 @@ body.tv .hlpB{font-size:17px}
 .orbItem{position:absolute;width:var(--orbB);height:var(--orbB);border-radius:50%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   background:color-mix(in srgb,var(--panel2) 85%,transparent);border:2px solid var(--line);color:var(--text);cursor:pointer}
 .orbItem .orbIc svg{width:calc(var(--orbB)*.34);height:calc(var(--orbB)*.34);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.orbItem b{font-size:calc(var(--orbB)*.15);font-weight:700;line-height:1.1;max-width:92%;text-align:center}
+.orbItem b{font-size:calc(var(--orbB)*.15);font-weight:700;line-height:1.1;white-space:nowrap;text-align:center}
 .orbItem.on{background:var(--accent);border-color:#fff;color:#fff;box-shadow:0 0 50px color-mix(in srgb,var(--accent) 60%,transparent);z-index:2}
 .orbCore{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--orbR)*1.25);height:calc(var(--orbR)*1.25);border-radius:50%;
   display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:20px;
   background:radial-gradient(circle,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%);border:0;color:var(--text);cursor:pointer}
 .orbCore .orbClock{font-size:calc(var(--orbR)*.1);color:var(--muted);font-weight:300}
-.orbCore b{font-size:calc(var(--orbR)*.24);font-weight:800;line-height:1}
+.orbCore b{font-size:calc(var(--orbR)*.24);font-weight:800;line-height:1;white-space:nowrap}
 .orbCore em{white-space:normal;font-style:normal;font-size:calc(var(--orbR)*.075);color:var(--muted);max-width:80%}
 .orbCore .orbHint{font-size:calc(var(--orbR)*.05);color:var(--muted);opacity:.75;margin-top:8px;max-width:72%;line-height:1.35;white-space:normal}
 .orbCore:focus,.orbCore:focus-visible{outline:none}
 .orbCore:focus b{text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:4px;text-underline-offset:8px}
 .orbCore.moving b{color:var(--accent)}
 .orbPeek{min-height:40px;max-height:200px}.orbPeekHead{font-weight:700;font-size:18px;margin:4px 6px 8px}
+.orbPeekRow .nTop b,.orbPeekRow .ct{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.orbPeekRow .card{min-width:0;overflow:hidden}
 .orbPeekRow{display:flex;gap:14px;overflow-x:auto;padding:6px 6px 10px;scrollbar-width:none}.orbPeekRow>.card{flex:none}
-body.tv .orbItem b{font-size:calc(var(--orbB)*.16)}
 </style>
 </head>
 <body>
@@ -790,7 +791,7 @@ body.tv .orbItem b{font-size:calc(var(--orbB)*.16)}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 18 Dec 2026</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 18 Dec 2026 (b)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -4421,7 +4422,7 @@ function orbitRender(box, peek, hour, name) {
   ORB.list = orbitSections(); ORB.peek = peek;
   const keep = LS.get('xp.orbSel', '');
   const ki = ORB.list.findIndex(x => x[0] === keep);
-  if (ki >= 0 && !box.querySelector('#orbRing')) { ORB.sel = ki; ORB.rot = 0; }
+  if (ki >= 0 && !box.querySelector('#orbRing')) { ORB.sel = ki; ORB.rot = -ki * 360 / ORB.list.length; }
   if (ORB.sel >= ORB.list.length) ORB.sel = 0;
   const hadFocus = document.activeElement && document.activeElement.id === 'orbRing';
   box.innerHTML = `<div class="orbWrap"><div class="orbHi">${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name}</div>
@@ -4452,17 +4453,36 @@ function orbitPlace(anim) {
     el.style.transform = `translate(-50%,-50%) rotate(${-ORB.rot}deg) scale(${i === ORB.sel ? 1.3 : 1})`;
     el.classList.toggle('on', i === ORB.sel);
   });
+  orbitFit();
+}
+/** Make every label fit inside its circle (long names like "Recordings" get a smaller size, never spill out). */
+function orbitFit() {
+  const big = parseFloat(getComputedStyle($('#orbStage')).getPropertyValue('--orbB')) || 110;
+  $$('#orbSpin .orbItem b').forEach(b => {
+    let fs = big * 0.15;
+    b.style.fontSize = fs + 'px';
+    const room = big * 0.78;                       // the width of the circle at the label's height, with a margin
+    while (b.scrollWidth > room && fs > 8) { fs -= 0.5; b.style.fontSize = fs + 'px'; }
+  });
+  const core = $('#orbRing'), name = $('#orbName');
+  if (core && name) {
+    const r = parseFloat(getComputedStyle($('#orbStage')).getPropertyValue('--orbR')) || 240;
+    let fs = r * 0.24; name.style.fontSize = fs + 'px';
+    const room = core.clientWidth * 0.78;
+    while (name.scrollWidth > room && fs > 12) { fs -= 1; name.style.fontSize = fs + 'px'; }
+  }
 }
 function orbitShow() {
   const it = ORB.list[ORB.sel]; if (!it) return;
   $('#orbName').textContent = it[1];
   $('#orbSub').textContent = ORB.moving ? 'Moving: ◀ ▶ to place it, OK when done' : it[2] || '';
-  $('#orbHint').textContent = ORB.moving ? '' : '◀ ▶ turn · OK open · ▼ more · hold OK to move';
+  $('#orbHint').textContent = ORB.moving ? '' : matchMedia('(pointer: coarse)').matches && !TV.on ? 'Tap to turn · tap again to open' : '◀ ▶ turn · OK open · ▼ more · hold OK to move';
   $('#orbRing').classList.toggle('moving', ORB.moving);
   const pk = ORB.peek[it[0]] || ['', ''], box = $('#orbPeek');
   box.innerHTML = pk[1] ? `<div class="orbPeekHead">${esc(pk[0])}</div><div class="orbPeekRow">${pk[1]}</div>` : '';
   if (TV.on) tvTabindex(box);
   LS.set('xp.orbSel', it[0]);
+  orbitFit();
 }
 function orbitTurn(d) {
   const n = ORB.list.length; if (!n) return;
