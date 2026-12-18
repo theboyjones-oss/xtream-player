@@ -722,6 +722,30 @@ body.kids .chcard{min-height:110px}
 .hlpB .warn{background:#2c2410;border:1px solid #5b4a1c;border-radius:10px;padding:9px 13px;margin:10px 0;color:#fde68a}
 .hlpB a{color:#7fb0ff}
 body.tv .hlpB{font-size:17px}
+/* Orbit home */
+.orbWrap{display:flex;flex-direction:column;padding:6px 0 10px}
+.orbHi{font-size:clamp(18px,2.2vw,30px);font-weight:700;padding:4px 6px}
+.orbStage{position:relative;height:60vh;--orbR:240px;--orbB:110px}
+.orbTrack{position:absolute;left:50%;top:50%;width:calc(var(--orbR)*2);height:calc(var(--orbR)*2);transform:translate(-50%,-50%);border-radius:50%;border:2px dashed color-mix(in srgb,var(--text) 18%,transparent)}
+.orbSpin{position:absolute;inset:0}
+.orbItem{position:absolute;width:var(--orbB);height:var(--orbB);border-radius:50%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  background:color-mix(in srgb,var(--panel2) 85%,transparent);border:2px solid var(--line);color:var(--text);cursor:pointer}
+.orbItem .orbIc svg{width:calc(var(--orbB)*.34);height:calc(var(--orbB)*.34);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.orbItem b{font-size:calc(var(--orbB)*.15);font-weight:700;line-height:1.1;max-width:92%;text-align:center}
+.orbItem.on{background:var(--accent);border-color:#fff;color:#fff;box-shadow:0 0 50px color-mix(in srgb,var(--accent) 60%,transparent);z-index:2}
+.orbCore{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--orbR)*1.25);height:calc(var(--orbR)*1.25);border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:20px;
+  background:radial-gradient(circle,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%);border:0;color:var(--text);cursor:pointer}
+.orbCore .orbClock{font-size:calc(var(--orbR)*.1);color:var(--muted);font-weight:300}
+.orbCore b{font-size:calc(var(--orbR)*.24);font-weight:800;line-height:1}
+.orbCore em{white-space:normal;font-style:normal;font-size:calc(var(--orbR)*.075);color:var(--muted);max-width:80%}
+.orbCore .orbHint{font-size:calc(var(--orbR)*.05);color:var(--muted);opacity:.75;margin-top:8px;max-width:72%;line-height:1.35;white-space:normal}
+.orbCore:focus,.orbCore:focus-visible{outline:none}
+.orbCore:focus b{text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:4px;text-underline-offset:8px}
+.orbCore.moving b{color:var(--accent)}
+.orbPeek{min-height:40px;max-height:200px}.orbPeekHead{font-weight:700;font-size:18px;margin:4px 6px 8px}
+.orbPeekRow{display:flex;gap:14px;overflow-x:auto;padding:6px 6px 10px;scrollbar-width:none}.orbPeekRow>.card{flex:none}
+body.tv .orbItem b{font-size:calc(var(--orbB)*.16)}
 </style>
 </head>
 <body>
@@ -766,7 +790,7 @@ body.tv .hlpB{font-size:17px}
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 17 Dec 2026 (e)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 18 Dec 2026</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -3013,6 +3037,7 @@ function openSettings() {
         <option value="large" ${st.tvScale === 'large' ? 'selected' : ''}>Large (bigger text)</option></select></div>
       <div><label>Theme</label><select id="sPalette">${Object.entries(PALETTES).map(([k, p]) => `<option value="${k}" ${(st.palette || 'original') === k ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
       <div><label>Accent colour</label><select id="sTheme"><option value="auto" ${st.theme === 'auto' ? 'selected' : ''}>Theme's own</option>${Object.keys(THEMES).map(k => `<option value="${k}" ${(st.theme || 'blue') === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></div>
+      <div><label>Home screen</label><select id="sHome"><option value="tiles" ${st.homeStyle !== 'orbit' ? 'selected' : ''}>Tiles and rows (standard)</option><option value="orbit" ${st.homeStyle === 'orbit' ? 'selected' : ''}>Orbit (sections on a ring)</option></select></div>
       <div><label>Full screen when Onesie opens</label><select id="sFs">${IS_APP ? `<option value="auto" ${(st.fullscreen || 'auto') !== 'off' ? 'selected' : ''}>Yes (hide the phone's bars)</option><option value="off" ${st.fullscreen === 'off' ? 'selected' : ''}>No</option>`
         : `<option value="auto" ${(st.fullscreen || 'auto') === 'auto' ? 'selected' : ''}>In Firefox</option><option value="on" ${st.fullscreen === 'on' ? 'selected' : ''}>In every browser</option><option value="off" ${st.fullscreen === 'off' ? 'selected' : ''}>Never</option>`}</select></div>
       <div><label>Background</label><select id="sBg"><option value="dark" ${st.bg !== 'oled' ? 'selected' : ''}>Dark grey</option><option value="oled" ${st.bg === 'oled' ? 'selected' : ''}>Black (best on OLED TVs &amp; phones)</option></select></div>
@@ -3082,12 +3107,12 @@ function openSettings() {
   $('#sSave').onclick = async () => {
     Object.assign(S.settings, {
       format: $('#sFormat').value, buffer: $('#sBuffer').value, matchFps: $('#sFps') ? $('#sFps').value === '1' : S.settings.matchFps, forceProxy: $('#sProxy').value, catchStyle: $('#sStyle').value, catchTz: $('#sTz').value,
-      catchOffset: parseFloat($('#sOffset').value) || 0, tvMode: $('#sTv').value, tvScale: $('#sTvScale').value, theme: $('#sTheme').value, palette: $('#sPalette').value, fullscreen: $('#sFs') ? $('#sFs').value : (S.settings.fullscreen || 'auto'), bg: $('#sBg').value, player: $('#sPlayer') ? $('#sPlayer').value : (S.settings.player || 'films'), engine: $('#sEngine') ? $('#sEngine').value : (S.settings.engine || 'mpv'), engineV: 2, mpvOut: $('#sMpvOut') ? $('#sMpvOut').value : (S.settings.mpvOut || 'gpu'), passthrough: $('#sPass') ? $('#sPass').value : (S.settings.passthrough || ''), padPre: Math.max(0, parseFloat($('#sPre').value) || 0), padPost: Math.max(0, parseFloat($('#sPost').value) || 0)
+      catchOffset: parseFloat($('#sOffset').value) || 0, tvMode: $('#sTv').value, tvScale: $('#sTvScale').value, theme: $('#sTheme').value, palette: $('#sPalette').value, fullscreen: $('#sFs') ? $('#sFs').value : (S.settings.fullscreen || 'auto'), homeStyle: $('#sHome') ? $('#sHome').value : (S.settings.homeStyle || 'tiles'), bg: $('#sBg').value, player: $('#sPlayer') ? $('#sPlayer').value : (S.settings.player || 'films'), engine: $('#sEngine') ? $('#sEngine').value : (S.settings.engine || 'mpv'), engineV: 2, mpvOut: $('#sMpvOut') ? $('#sMpvOut').value : (S.settings.mpvOut || 'gpu'), passthrough: $('#sPass') ? $('#sPass').value : (S.settings.passthrough || ''), padPre: Math.max(0, parseFloat($('#sPre').value) || 0), padPost: Math.max(0, parseFloat($('#sPost').value) || 0)
     });
     if ($('#sRecPre')) { S.settings.recPre = Math.max(0, parseFloat($('#sRecPre').value) || 0); S.settings.recPost = Math.max(0, parseFloat($('#sRecPost').value) || 0); }
     LS.set('xp.settings', S.settings); applyProxySetting();
     const codeErr = await syncSaveForm();
-    closeModal(); applyTvMode(); applyTheme(); fsUpdate(); appFullscreen(); toast(codeErr ? '⚠️ Settings saved, but the Onesie code didn\'t work: ' + codeErr : 'Settings saved', codeErr ? 6000 : 2500); syncNow();
+    closeModal(); applyTvMode(); applyTheme(); fsUpdate(); appFullscreen(); if (S.view === 'home') renderHome(); toast(codeErr ? '⚠️ Settings saved, but the Onesie code didn\'t work: ' + codeErr : 'Settings saved', codeErr ? 6000 : 2500); syncNow();
   };
   $('#sLists').onclick = channelListManager;
   $('#sPair').onclick = pairModal;
@@ -4357,6 +4382,11 @@ function tileCols(n) {
 }
 addEventListener('resize', () => { const n = $('#homeWrap .hTiles'); if (n) n.style.setProperty('--cols', tileCols(n.children.length)); });
 function homeTiles() {
+  const t = homeSections();
+  // small icon tiles: the name pops out underneath when one is focused or hovered (phones show it always)
+  return `<nav class="hTiles" aria-label="Sections" style="--cols:${tileCols(t.length)}">${t.map(([v, label, sub]) => `<button class="htile t-${v}" data-go="${v}" aria-label="${esc(label)}: ${esc(sub)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HICON[v]}"/></svg><span class="hl"><b>${label}</b><small>${sub}</small></span></button>`).join('')}</nav>`;
+}
+function homeSections() {
   const xc = S.acc.type !== 'm3u', kids = kidsOn();
   const nLive = visibleLive(S.live || []).length, nRadio = radioFavs().length;
   const t = [
@@ -4370,9 +4400,137 @@ function homeTiles() {
     ['media', 'My Media', 'Your own videos'],
     S.rec && !kids ? ['rec', 'Recordings', 'Recorded programmes'] : null
   ].filter(Boolean);
-  // small icon tiles: the name pops out underneath when one is focused or hovered (phones show it always)
-  return `<nav class="hTiles" aria-label="Sections" style="--cols:${tileCols(t.length)}">${t.map(([v, label, sub]) => `<button class="htile t-${v}" data-go="${v}" aria-label="${esc(label)}: ${esc(sub)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HICON[v]}"/></svg><span class="hl"><b>${label}</b><small>${sub}</small></span></button>`).join('')}</nav>`;
+  return t;
 }
+/* =========================================================
+   Orbit home (Settings → Home screen → Orbit): the sections sit on a ring that turns with ◀ ▶.
+   The chosen one is always at the top. OK opens it; ▼ goes to the row under the ring;
+   hold OK for a second to move a section round the ring.
+   ========================================================= */
+const ORB = { sel: 0, rot: 0, list: [], peek: {}, moving: false, holdT: 0 };
+function orbitSections() {
+  const t = homeSections().slice();
+  const i = t.findIndex(x => x[0] === 'radio');
+  if (i >= 0) t.splice(i + 1, 0, ['book', 'Audiobooks', LB.books.length ? LB.books.length + ' books' : 'Your own books']);
+  const order = LS.get('xp.orbOrder', []);
+  if (order.length) t.sort((a, b) => { const x = order.indexOf(a[0]), y = order.indexOf(b[0]); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+  return t;
+}
+const OB_ICON = { book: 'M5 4h5a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM19 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z' };
+function orbitRender(box, peek, hour, name) {
+  ORB.list = orbitSections(); ORB.peek = peek;
+  const keep = LS.get('xp.orbSel', '');
+  const ki = ORB.list.findIndex(x => x[0] === keep);
+  if (ki >= 0 && !box.querySelector('#orbRing')) { ORB.sel = ki; ORB.rot = 0; }
+  if (ORB.sel >= ORB.list.length) ORB.sel = 0;
+  const hadFocus = document.activeElement && document.activeElement.id === 'orbRing';
+  box.innerHTML = `<div class="orbWrap"><div class="orbHi">${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name}</div>
+    <div class="orbStage" id="orbStage"><div class="orbTrack"></div><div class="orbSpin" id="orbSpin">${ORB.list.map(([v, label], i) => `<button class="orbItem" data-orb="${i}" tabindex="-1" aria-label="${esc(label)}"><span class="orbIc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HICON[v] || OB_ICON[v] || ''}"/></svg></span><b>${esc(label)}</b></button>`).join('')}</div>
+    <button class="orbCore" id="orbRing" aria-label="Sections: use left and right to turn, OK to open"><small class="orbClock" id="hClock">${homeClock()}</small><b id="orbName"></b><em id="orbSub"></em><span class="orbHint" id="orbHint">◀ ▶ turn · OK open · ▼ more</span></button></div>
+    <div class="orbPeek" id="orbPeek"></div></div>`;
+  orbitPlace(false);
+  orbitShow();
+  if (hadFocus || (TV.on && (!document.activeElement || document.activeElement === document.body))) setTimeout(() => $('#orbRing') && $('#orbRing').focus({ preventScroll: true }), 30);
+}
+function orbitPlace(anim) {
+  const st = $('#orbStage'), spin = $('#orbSpin'); if (!st || !spin) return;
+  const n = ORB.list.length, step = 360 / n;
+  // fill the visible part of the home screen, keeping room for the row underneath
+  const view = $('#viewHome');
+  if (view) st.style.height = Math.max(300, view.getBoundingClientRect().bottom - st.getBoundingClientRect().top - (innerHeight < 600 ? 150 : 200)) + 'px';
+  const w = st.clientWidth, h = st.clientHeight;
+  // the ring plus the enlarged chosen circle must fit inside the stage
+  const r = Math.max(110, Math.min(w * 0.36, (h / 2 - 8) / 1.28, (w / 2 - 8) / 1.28));
+  const big = Math.max(64, Math.min(150, r * 0.42));
+  st.style.setProperty('--orbR', r + 'px'); st.style.setProperty('--orbB', big + 'px');
+  spin.style.transition = anim ? 'transform .32s cubic-bezier(.3,.7,.3,1)' : 'none';
+  spin.style.transform = `rotate(${ORB.rot}deg)`;
+  $$('#orbSpin .orbItem').forEach((el, i) => {
+    const a = (i * step - 90) * Math.PI / 180;
+    el.style.left = `calc(50% + ${Math.cos(a) * r}px)`; el.style.top = `calc(50% + ${Math.sin(a) * r}px)`;
+    el.style.transition = anim ? 'transform .32s cubic-bezier(.3,.7,.3,1), background .2s' : 'none';
+    el.style.transform = `translate(-50%,-50%) rotate(${-ORB.rot}deg) scale(${i === ORB.sel ? 1.3 : 1})`;
+    el.classList.toggle('on', i === ORB.sel);
+  });
+}
+function orbitShow() {
+  const it = ORB.list[ORB.sel]; if (!it) return;
+  $('#orbName').textContent = it[1];
+  $('#orbSub').textContent = ORB.moving ? 'Moving: ◀ ▶ to place it, OK when done' : it[2] || '';
+  $('#orbHint').textContent = ORB.moving ? '' : '◀ ▶ turn · OK open · ▼ more · hold OK to move';
+  $('#orbRing').classList.toggle('moving', ORB.moving);
+  const pk = ORB.peek[it[0]] || ['', ''], box = $('#orbPeek');
+  box.innerHTML = pk[1] ? `<div class="orbPeekHead">${esc(pk[0])}</div><div class="orbPeekRow">${pk[1]}</div>` : '';
+  if (TV.on) tvTabindex(box);
+  LS.set('xp.orbSel', it[0]);
+}
+function orbitTurn(d) {
+  const n = ORB.list.length; if (!n) return;
+  if (ORB.moving) {
+    const j = (ORB.sel + d + n) % n, l = ORB.list;
+    [l[ORB.sel], l[j]] = [l[j], l[ORB.sel]];
+    ORB.sel = j;
+    LS.set('xp.orbOrder', l.map(x => x[0]));
+    const spin = $('#orbSpin');                         // redraw the items in their new places, keep the angle
+    spin.innerHTML = l.map(([v, label], i) => `<button class="orbItem" data-orb="${i}" tabindex="-1" aria-label="${esc(label)}"><span class="orbIc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HICON[v] || OB_ICON[v] || ''}"/></svg></span><b>${esc(label)}</b></button>`).join('');
+  } else ORB.sel = (ORB.sel + d + n) % n;
+  ORB.rot -= d * 360 / n;
+  orbitPlace(true); orbitShow();
+}
+function orbitOpen(i) {
+  const it = ORB.list[i == null ? ORB.sel : i]; if (!it) return;
+  if (it[0] === 'book') { switchView('radio'); setTimeout(() => radioLoad('book'), 250); return; }
+  switchView(it[0]);
+}
+addEventListener('keydown', e => {
+  const f = document.activeElement;
+  if (S.view !== 'home' || !f) return;
+  const inPeek = f.closest && f.closest('#orbPeek');
+  if (inPeek && e.key === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); $('#orbRing').focus({ preventScroll: true }); return; }
+  if (f.id !== 'orbRing') return;
+  const k = e.key;
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); orbitTurn(k === 'ArrowRight' ? 1 : -1); return; }
+  if (k === 'ArrowDown') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const c = $('#orbPeek .card'); if (c && !ORB.moving) c.focus(); else if (!ORB.moving) toast('Nothing more here yet. Press OK to open ' + ORB.list[ORB.sel][1], 2500);
+    return;
+  }
+  if (k === 'Enter' || e.keyCode === 23 || e.keyCode === 66) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat) {                                    // held down: move mode
+      if (!ORB.moving && Date.now() - ORB.holdT > 700) { ORB.moving = true; ORB.holdT = Infinity; orbitShow(); }
+      return;
+    }
+    ORB.holdT = Date.now();
+  }
+}, true);
+addEventListener('keyup', e => {
+  const f = document.activeElement;
+  if (S.view !== 'home' || !f || f.id !== 'orbRing') return;
+  if (e.key === 'Enter' || e.keyCode === 23 || e.keyCode === 66) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (ORB.holdT === Infinity) { ORB.holdT = 0; return; }          // just started moving: keep going
+    ORB.holdT = 0;
+    if (ORB.moving) { ORB.moving = false; orbitShow(); toast('Ring order saved'); return; }
+    orbitOpen();
+  }
+}, true);
+$('#homeWrap').addEventListener('click', e => {
+  const o = e.target.closest('[data-orb]');
+  if (o) { e.stopPropagation(); const i = +o.dataset.orb; if (i === ORB.sel) return orbitOpen(i); const n = ORB.list.length; let d = (i - ORB.sel + n) % n; if (d > n / 2) d -= n; ORB.sel = (i - d + n) % n; ORB.rot -= 0; for (let s = 0; s < Math.abs(d); s++) { ORB.sel = (ORB.sel + Math.sign(d) + n) % n; ORB.rot -= Math.sign(d) * 360 / n; } orbitPlace(true); orbitShow(); return; }
+  if (e.target.closest('#orbRing') && e.detail !== 0) { e.stopPropagation(); return orbitOpen(); }   // mouse/touch on the middle opens it
+}, true);
+// phones: swipe across the ring to turn it
+(() => {
+  let x0 = null;
+  $('#homeWrap').addEventListener('touchstart', e => { if (e.target.closest('#orbStage')) x0 = e.touches[0].clientX; }, { passive: true });
+  $('#homeWrap').addEventListener('touchend', e => {
+    if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) orbitTurn(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
+addEventListener('resize', () => { if (S.view === 'home' && $('#orbStage')) orbitPlace(false); });
+
 /* Android Auto: send the app the lists the car can show: radio favourites, recent stations, TV channels
    (favourites, or the first 100; the car only ever plays their sound) and podcasts. Only when they change. */
 let carT = 0, carLast = '';
@@ -4411,10 +4569,11 @@ function renderHome() {
   const ra = resumeAll();
   const cont = Object.entries(ra).filter(([k, e]) => e && !e.done && e.t > 30 && e.kind && (k[0] === 'm' || k[0] === 'e' || k[0] === 'r' || k[0] === 'd' || k[0] === 'x'))
     .sort((a, b) => (b[1].u || 0) - (a[1].u || 0)).slice(0, 20);
-  const contHtml = cont.map(([k, e]) => `<button class="card contcard" data-cont="${esc(k)}" ${e.img ? `style="background-image:url('${esc(String(e.img).replace(/'/g, '%27'))}')"` : ''}>
+  const contCard = ([k, e]) => `<button class="card contcard" data-cont="${esc(k)}" ${e.img ? `style="background-image:url('${esc(String(e.img).replace(/'/g, '%27'))}')"` : ''}>
       ${e.img ? '' : `<span class="lico" aria-hidden="true">${e.kind === 'episode' ? '📺' : e.kind === 'recording' ? '⏺' : '🎬'}</span>`}
       <span class="lt ellip">${esc(e.title || '')}</span><span class="ls ellip">${esc(e.sub || (e.kind === 'vod' ? 'Movie' : e.kind === 'recording' ? 'Recording' : ''))}${e.d ? ` · ${Math.max(1, Math.round((e.d - e.t) / 60))} min left` : ''}</span>
-      <span class="pbar"><i style="width:${e.d ? Math.min(100, e.t / e.d * 100) : 10}%"></i></span></button>`).join('');
+      <span class="pbar"><i style="width:${e.d ? Math.min(100, e.t / e.d * 100) : 10}%"></i></span></button>`;
+  const contHtml = cont.map(contCard).join('');
   // on now: favourite + recent channels
   const recentIds = getStore('recent', []).slice(0, 12), favIds = favs().live;
   const chIds = [...new Set([...recentIds, ...favIds].map(String))].slice(0, 16);
@@ -4438,6 +4597,19 @@ function renderHome() {
   const name = S.profile && S.profile.name !== 'Me' ? ', ' + esc(S.profile.name) : '';
   const nextRem = rem.find(r => r.start > n), recNow = recs.find(i => i.status === 'recording');
   const sub = [nextRem ? `Next reminder <b style="color:#c4b5fd">${fmtTime(nextRem.start)} ${esc(nextRem.title)}</b>` : '', recNow ? `Recording <b style="color:#fca5a5">${esc(recNow.title)}</b>` : ''].filter(Boolean).join(' · ');
+  if (S.settings.homeStyle === 'orbit' && !kidsOn()) {
+    const kindOf = k => k[0] === 'm' ? 'vod' : k[0] === 'e' ? 'series' : k[0] === 'r' ? 'rec' : k[0] === 'd' ? 'debrid' : 'media';
+    const contBy = v => cont.filter(([k]) => kindOf(k) === v).map(contCard).join('');
+    const radioHtml = radioFavs().slice(0, 12).map(st => `<button class="card remcard" data-radio="${esc(st.stationuuid)}"><span class="rtime">📻 ${radio.cur && radio.cur.stationuuid === st.stationuuid && !$('#radioAudio').paused ? '● Playing' : 'Radio'}</span><span class="ct ellip">${esc(st.name)}</span><span class="cs ellip">${esc(stationSub(st))}</span></button>`).join('');
+    orbitRender(box, { live: [starter ? 'Live channels' : 'On now', chHtml], guide: ['On now', chHtml], vod: ['Pick up where you left off', contBy('vod')], series: ['Pick up where you left off', contBy('series')],
+      debrid: ['Pick up where you left off', contBy('debrid')], media: ['Pick up where you left off', contBy('media')], radio: ['Radio favourites', radioHtml], rec: ['Recordings', recHtml] }, hour, name);
+    $$('#homeWrap [data-np]').forEach(async el => {
+      const id = +el.dataset.np; const list = await getShortEpg(id); const cur = currentProg(list);
+      el.textContent = cur ? cur.title : '';
+      const b = cur && $(`#homeWrap [data-npb="${id}"]`); if (b) b.style.width = ((nowS() - cur.start) / (cur.stop - cur.start) * 100) + '%';
+    });
+    return;
+  }
   box.innerHTML = `<div class="hTop"><div><h1>${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name}</h1>${sub ? `<div class="hSub">${sub}</div>` : ''}</div>
       <div class="hNow"><div class="hClock" id="hClock">${homeClock()}</div><div class="hMeta"><span id="hDate">${homeDate()}</span><span id="vpnSlot">${vpnPill()}</span></div></div></div>`
     + updCard()
