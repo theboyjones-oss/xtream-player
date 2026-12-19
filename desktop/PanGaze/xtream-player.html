@@ -888,7 +888,7 @@ body.orbit ::-webkit-scrollbar-thumb{background:rgba(150,175,255,.22);border-col
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 19 Dec 2026</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 19 Dec 2026 (b)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1655,7 +1655,17 @@ function setLiveLists(cats, streams) {
   S.liveById = new Map(S.live.map(s => [s.stream_id, s]));
 }
 async function fetchLiveRaw() {
-  const [cats, streams] = await Promise.all([api('get_live_categories', {}, true), api('get_live_streams', {}, true)]);
+  // a list that arrives cut off (slow provider, dropped Wi-Fi) is downloaded again, up to three times
+  const get = async action => {
+    let last;
+    for (let i = 0; i < 3; i++) {
+      try { const t = await api(action, i ? { _: Date.now() } : {}, true); JSON.parse(t); return t; }
+      catch (e) { last = e; if (/HTTP 40[13]|username|password/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 800 * (i + 1))); }
+    }
+    throw new Error(/JSON|Unexpected|Unterminated|parse/i.test(last.message)
+      ? 'Your provider\'s channel list keeps arriving incomplete. Check your internet connection and try again.' : last.message);
+  };
+  const [cats, streams] = await Promise.all([get('get_live_categories'), get('get_live_streams')]);
   return { cats, streams };
 }
 // cached = true: use the saved copy when there is one (fresh download continues in the background)

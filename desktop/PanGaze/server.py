@@ -1180,6 +1180,52 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.wfile.write(raw)
                 return
 
+            # channel lists and guides: read the whole reply first and check it arrived complete, so a
+            # download cut off half way (slow provider, dropped connection) becomes an error, not broken data
+            if status < 400 and not self.headers.get("Range") and urllib.parse.urlsplit(url).path.lower().endswith(LIST_PATHS):
+                body = None
+                for attempt in range(3):
+                    try:
+                        raw = resp.read()
+                        want = resp.getheader("Content-Length")
+                        if gz:
+                            d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                            raw = d.decompress(raw) + d.flush()
+                            if not d.eof:
+                                raise ValueError("gzip data cut off")
+                        elif want and want.isdigit() and len(raw) < int(want):
+                            raise ValueError("cut off at %d of %s bytes" % (len(raw), want))
+                        body = raw
+                        done = True
+                        break
+                    except Exception as ex:
+                        if ARGS.verbose:
+                            sys.stderr.write("list download incomplete (%r), retrying\n" % ex)
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
+                        if attempt == 2:
+                            break
+                        try:
+                            resp, conn, key, final_url = upstream(url, dict(headers, Connection="close"))
+                            gz = (resp.getheader("Content-Encoding") or "").strip().lower() == "gzip"
+                            if resp.status >= 400:
+                                break
+                        except Exception:
+                            break
+                if body is None:
+                    return self.send_text(502, "The provider's list download kept getting cut off. Please try again.")
+                self.send_response(200)
+                self.send_header("Content-Type", ctype or "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.cors()
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(body)
+                return
+
             self.send_response(status)
             for h in PASS_HEADERS:
                 v = resp.getheader(h)
