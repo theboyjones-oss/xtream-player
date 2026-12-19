@@ -888,7 +888,7 @@ body.orbit ::-webkit-scrollbar-thumb{background:rgba(150,175,255,.22);border-col
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 18 Dec 2026 (c)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 19 Dec 2026</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1489,11 +1489,23 @@ $('#savedList').addEventListener('click', e => {
   login(list[+row.dataset.i], true);
 });
 
+/** Put a saved TV login into the sign-in boxes, so it only needs "Sign in" pressing. */
+function fillLoginForm(acc) {
+  if (!acc) return;
+  const m3u = acc.type === 'm3u';
+  $$('#lType button').forEach(x => x.classList.toggle('on', x.dataset.t === (m3u ? 'm3u' : 'xc')));
+  $('#xtFields').classList.toggle('hidden', m3u); $('#m3uFields').classList.toggle('hidden', !m3u);
+  if (m3u) { $('#lM3u').value = acc.url || ''; $('#lEpg').value = acc.epg || ''; }
+  else { $('#lServer').value = acc.server || ''; $('#lUser').value = acc.user || ''; $('#lPass').value = acc.pass || ''; }
+  $('#lName').value = acc.name || '';
+}
 function showLogin(err = '') {
   stopPlayback();
   $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
   $('#loginErr').textContent = err;
   renderSaved();
+  // boxes empty but a login is saved (signed out, a failed sign-in, or copied from your Onesie account): fill them in
+  if (!$('#lServer').value && !$('#lM3u').value) fillLoginForm(LS.get('xp.last', null) || LS.get('xp.accounts', [])[0]);
   const pn = $('#proxyNote');
   pn.innerHTML = S.proxyAvailable
     ? '✅ Running through the local server: CORS-safe streaming is on.'
@@ -3957,6 +3969,24 @@ async function pgaSave(full) {
   s2.saved = Date.now(); pgaPut(s2);
   return r;
 }
+/** Give the account anything this device has that the account doesn't have yet (e.g. this TV's logins when the
+ *  account was made on another device). Never replaces what's already in the account. */
+async function pgaSeed(data) {
+  const st = pgaState(); if (!st.token) return 0;
+  if (!data) data = (await pgaCall('data')).data || {};
+  const changes = {};
+  for (const k of Object.keys(localStorage)) {
+    if (!pgaCat(k) || k in data) continue;
+    const v = localStorage.getItem(k);
+    if (v == null || v === '[]' || v === '{}' || v === 'null') continue;
+    changes[k] = { v, t: 1 };
+  }
+  if (Object.keys(changes).length) await pgaCall('save', { changes });
+  const s2 = pgaState(); s2.seeded = 1; pgaPut(s2);
+  return Object.keys(changes).length;
+}
+// devices that signed in before this existed: share what they have once
+setTimeout(() => { const st = pgaState(); if (st.token && !st.seeded) pgaSeed().catch(() => {}); }, 8000);
 setInterval(() => { if (pgaState().token) pgaSave(false).catch(() => {}); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.hidden && pgaState().token) pgaSave(false).catch(() => {}); });
 // copy chosen parts of the account onto this device
@@ -4073,6 +4103,8 @@ function pgaWhereHtml(j) {
 async function pgaChooser(info, fresh) {
   let j;
   try { j = await pgaCall('data'); } catch (e) { toast(e.message, 4000); return; }
+  // first, add anything this device has that the account is missing (nothing in the account is replaced)
+  if (fresh) try { await pgaSeed(j.data || {}); } catch {}
   const have = {}; for (const k of Object.keys(j.data || {})) { const c = pgaCat(k); if (c) have[c] = (have[c] || 0) + 1; }
   const any = Object.keys(have).length;
   openModal(`<div class="pad" style="padding:22px;max-width:560px"><h2 style="margin:0 0 4px">${fresh ? `👋 Signed in as ${esc(j.name)}` : '⬇ Copy from your account'}</h2>
@@ -4089,8 +4121,18 @@ async function pgaChooser(info, fresh) {
     $('#pgCopy').disabled = true;
     try {
       const n = await pgaCopy(cats);
-      toast(`✅ Copied ${n} item${n === 1 ? '' : 's'}. Restarting Onesie…`, 3000);
+      // TV logins copied: sign in with them straight away (the newest one, if none was marked as last used)
+      let acc = null;
+      if (cats.includes('logins')) {
+        acc = LS.get('xp.last', null) || LS.get('xp.accounts', [])[0] || null;
+        if (acc && !LS.get('xp.last', null)) LS.set('xp.last', acc);
+        if (acc && !S.acc) { renderSaved(); fillLoginForm(acc); }
+      }
+      toast(`✅ Copied ${n} item${n === 1 ? '' : 's'}.${acc ? ' Signing in to ' + esc(acc.name || acc.user || 'your TV provider') + '…' : ''} Restarting Onesie…`, 3000);
+      closeModal();
       setTimeout(() => location.reload(), 1200);
+      // if this window can't restart itself, carry on here
+      setTimeout(() => { S.settings = Object.assign({}, DEFAULT_SETTINGS, LS.get('xp.settings', {})); applyTheme(); applyTvMode(); if (acc && !S.acc) login(acc, true); }, 4000);
     } catch (e) { toast(e.message, 4000); $('#pgCopy').disabled = false; }
   };
 }
