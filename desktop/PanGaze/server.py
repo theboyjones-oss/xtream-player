@@ -534,6 +534,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if parsed.path.startswith("/pair/"):
             return self.pair(parsed.path[6:], q)
+        if parsed.path == "/clientlog":      # problems the app reports (sign-in errors), for the log
+            n = content_length(self.headers)
+            body = self.rfile.read(n).decode("utf-8", "replace")[:4000] if 0 < n < 65536 else ""
+            body = re.sub(r"(password=)[^&\"' ]*", r"\1***", body)
+            sys.stderr.write("\n  [app %s] %s\n" % (time.strftime("%H:%M:%S"), body))
+            sys.stderr.flush()
+            return self.send_json({"ok": True})
         if parsed.path.startswith("/account/"):
             return self.account(parsed.path[9:], "POST")
         if parsed.path.startswith("/cast/"):

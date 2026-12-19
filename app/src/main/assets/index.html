@@ -888,7 +888,7 @@ body.orbit ::-webkit-scrollbar-thumb{background:rgba(150,175,255,.22);border-col
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 19 Dec 2026 (c)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 19 Dec 2026 (d)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -1590,6 +1590,8 @@ async function login(acc, remember) {
     checkReminders();
     if (!UPD.checked) { UPD.checked = true; setTimeout(updCheck, 4000); }
   } catch (e) {
+    // tell the Mac's log what went wrong, so problems can be tracked down
+    try { if (S.proxyAvailable) fetch('/clientlog', { method: 'POST', body: JSON.stringify({ what: 'sign-in failed', login: acc.name || acc.user, server: acc.server, msg: e.message, stack: String(e.stack || '').slice(0, 1500), ver: ($('#lVer') || {}).textContent, ua: navigator.userAgent }) }).catch(() => {}); } catch {}
     showLogin(e.message);
   } finally { loading(false); }
 }
