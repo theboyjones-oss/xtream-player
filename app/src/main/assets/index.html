@@ -8465,6 +8465,8 @@ document.addEventListener('fullscreenchange', () => {
   if (IS_APP) { $('#btnMic').classList.toggle('hidden', !TV.on); pairInfo().catch(() => {}); }
   else remotePoll();
   if (S.proxyAvailable) { recRefresh().then(recChanged); afxCheck(); }
+  // look for updates even when signing in fails (a fix may be waiting)
+  if (S.proxyAvailable) setTimeout(() => { if (!UPD.checked) { UPD.checked = true; updCheck(); } }, 6000);
   const last = LS.get('xp.last', null);
   if (last) {
     await login(last, true);
