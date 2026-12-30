@@ -1014,7 +1014,7 @@ body.orbit ::-webkit-scrollbar-thumb{background:rgba(150,175,255,.22);border-col
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 30 Dec 2026</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 30 Dec 2026 (b)</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -2215,12 +2215,50 @@ function vodUrl(id, ext) { const { server, user, pass } = S.acc; return `${serve
 function episodeUrl(id, ext) { const { server, user, pass } = S.acc; return `${server}/series/${enc(user)}/${enc(pass)}/${id}.${ext || 'mp4'}`; }
 
 /* ---------------- player engine ---------------- */
-let hls = null, mts = null, resumeTimer = null;
+let hls = null, mts = null, dashP = null, resumeTimer = null;
+/* ---------- more formats ----------
+   DASH (.mpd): dash.js, loaded the first time it's needed.
+   Files and streams the browser can't play at all (MKV, AVI, WMV, FLV, some HEVC, AC3/DTS sound, RTMP/RTSP):
+   the Mac's Onesie service repackages them with ffmpeg into HLS, copying the picture when it can. */
+const CONV = { ok: null };
+async function convAvail() {
+  if (IS_APP || !S.proxyAvailable) return false;
+  if (CONV.ok != null) return CONV.ok;
+  try { CONV.ok = !!(await (await fetch('/convert/status', { cache: 'no-store' })).json()).ffmpeg; } catch { CONV.ok = false; }
+  return CONV.ok;
+}
+const NEEDS_CONV = /\.(mkv|avi|wmv|asf|flv|f4v|rmvb|rm|vob|mpg|mpeg|m2ts|mts|divx|xvid|3gp|ogm)($|\?)/i;
+const needsConv = item => NEEDS_CONV.test(item.url || '') || /^(rtmps?|rtsp|rtp|udp|mms):\/\//i.test(item.url || '');
+const hevcOk = () => { try { return !!(window.MediaSource && (MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L120.90"') || MediaSource.isTypeSupported('video/mp4; codecs="hev1.1.6.L120.90"'))); } catch { return false; } };
+async function convertPlay(item) {
+  const src = item.origUrl || item.url;
+  loadShow(item); $('#loadMsg') && ($('#loadMsg').textContent = 'Getting this ready to play here…');
+  plog('switch', item, 'repackaging with ffmpeg on the Mac so this browser can play it');
+  try {
+    const r = await (await fetch('/convert/start?' + new URLSearchParams({ url: src, live: item.live || item.kind === 'live' ? 1 : 0, hevc: hevcOk() ? 1 : 0, ua: item.ua || '' }), { cache: 'no-store' })).json();
+    if (S.playing && S.playing !== item && S.playing.origUrl !== src) return;      // something else was picked meanwhile
+    if (!r.ok) return fallbackErr(item, r.error || 'the Mac couldn\'t repackage it');
+    if (!r.copy) toast('Converting the picture on the Mac so it can play here. This uses more of the Mac\'s power.', 4000);
+    startStream({ ...item, url: r.url, ftype: 'm3u8', noProxy: true, _conv: true, _convDur: r.dur, alt: null, _triedAlt: true, origUrl: src, _recovered: false });
+  } catch (e) { fallbackErr(item, e.message); }
+}
+let dashLoading = null;
+function loadDash() {
+  if (window.dashjs) return Promise.resolve();
+  return dashLoading || (dashLoading = new Promise((ok, no) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/dashjs@5.3.0/dist/modern/umd/dash.all.min.js';
+    sc.integrity = 'sha384-zJdwI0qToBQJPUcEHqnveWGDxsPJoRq2tZW+SlOnDIWJHSaTxGGWj511YXK2U1li'; sc.crossOrigin = 'anonymous';
+    sc.onload = ok; sc.onerror = () => { dashLoading = null; no(new Error('couldn\'t load the DASH player')); };
+    document.head.appendChild(sc);
+  }));
+}
 
 function stopEngine() {
   afxStop();
   if (hls) { try { hls.destroy(); } catch {} hls = null; }
   if (mts) { try { mts.pause(); mts.unload(); mts.detachMediaElement(); mts.destroy(); } catch {} mts = null; }
+  if (dashP) { try { dashP.reset(); } catch {} dashP = null; }
   video.removeAttribute('src');
   try { video.load(); } catch {}
 }
@@ -2284,6 +2322,44 @@ function startStream(item) {
   item._step = 0; loadShow(item); audioBtnUpdate();
   $('#playerWrap').classList.remove('idle'); video.controls = !TV.on;
   const url = item.url;
+  // files and streams this browser can't play at all: let the Mac repackage them first
+  if (!item._conv && needsConv(item) && CONV.ok !== false && !IS_APP && S.proxyAvailable) {
+    convAvail().then(ok => { if (S.playing !== item) return; if (ok) convertPlay(item); else { CONV.ok = false; startStream(item); } });
+    return;
+  }
+  const isDash = item.ftype ? item.ftype === 'mpd' : /\.mpd($|\?)/i.test(url);
+  if (isDash) {
+    // dash.js works out the pieces' addresses from the manifest's own address, so it gets the real address and
+    // every request is sent through Onesie's relay one by one (providers rarely allow browsers to fetch directly)
+    const absD = new URL(url, location.href).href, viaP = !item.noProxy && P(url) !== url;
+    loadDash().then(() => {
+      if (S.playing !== item) return;
+      dashP = dashjs.MediaPlayer().create();
+      if (viaP) {
+        const orig = new Map();
+        dashP.addRequestInterceptor(req => {
+          if (/^https?:/i.test(req.url) && !req.url.startsWith(location.origin)) { const pu = new URL(P(req.url), location.href).href; orig.set(pu, req.url); req.url = pu; }
+          return Promise.resolve(req);
+        });
+        // the manifest came through the relay: tell it where it really lives, so its pieces are found
+        dashP.addResponseInterceptor(res => {
+          try {
+            const o = orig.get(res.request && res.request.url);
+            if (o && typeof res.data === 'string' && /<MPD[\s>]/.test(res.data) && !/<MPD[^>]*>\s*<BaseURL>\s*https?:/i.test(res.data)) {
+              const base = o.replace(/[^/]*$/, '');
+              res.data = res.data.replace(/(<MPD[^>]*>)/, `$1<BaseURL>${base.replace(/&/g, '&amp;')}</BaseURL>`);
+            }
+          } catch {}
+          return Promise.resolve(res);
+        });
+      }
+      dashP.updateSettings({ streaming: { buffer: { fastSwitchEnabled: true }, retryAttempts: { MPD: 3, MediaSegment: 4 } } });
+      dashP.on(dashjs.MediaPlayer.events.ERROR, ev => { if (S.playing === item) fallback(item, 'DASH: ' + ((ev.error && (ev.error.message || ev.error.code)) || 'error')); });
+      dashP.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => loadStep(1));
+      dashP.initialize(video, absD, true);
+    }).catch(e => fallback(item, e.message));
+    return;
+  }
   const isHls = item.ftype ? item.ftype === 'm3u8' : /\.m3u8($|\?)/i.test(url);
   const isTs = item.ftype ? item.ftype === 'ts' : (/\.ts($|\?)/i.test(url) || /timeshift\.php/i.test(url));
   const src = volRoute(video, item.noProxy ? url : P(url));
@@ -2298,7 +2374,8 @@ function startStream(item) {
       abrEwmaDefaultEstimate: bw > 5e5 ? bw * 0.85 : 6e6, testBandwidth: !(bw > 5e5),
       backBufferLength: 30, maxBufferLength: big ? 60 : 30, maxMaxBufferLength: big ? 120 : 60,
       liveSyncDurationCount: big ? 4 : 3, maxBufferHole: 0.5, nudgeMaxRetry: 8,
-      manifestLoadingTimeOut: 15000, manifestLoadingMaxRetry: 3, levelLoadingMaxRetry: 4, fragLoadingMaxRetry: 6, fragLoadingTimeOut: 30000
+      manifestLoadingTimeOut: 15000, manifestLoadingMaxRetry: 3, levelLoadingMaxRetry: 4, fragLoadingMaxRetry: 6, fragLoadingTimeOut: 30000,
+      ...(item._conv && !item.live && item.kind !== 'live' ? { startPosition: 0 } : {})   // a film being repackaged starts at the beginning, not the newest piece
     });
     hls.on(Hls.Events.ERROR, (ev, d) => {
       if (!d.fatal || S.playing !== item) return;
@@ -2398,6 +2475,10 @@ function fallback(item, why) {
     plog('switch', item, `${why}: trying the other stream format`);
     startStream(next); return;
   }
+  // the browser couldn't play it: in the app, hand it to the built-in player (mpv plays almost anything); on the Mac, repackage it
+  if (IS_APP && !item._nativeTried && S.nativeOk !== false && item.kind !== 'catchup') { plog('switch', item, `${why}: trying the app's own player`); const n = { ...item, _nativeTried: true }; stopPlayback(); nativePlay(n); return; }
+  if (!item._conv && CONV.ok && item.kind !== 'catchup') { convertPlay(item); return; }
+  if (!item._conv && CONV.ok == null && !IS_APP && S.proxyAvailable && item.kind !== 'catchup') { convAvail().then(ok => { if (S.playing !== item) return; if (ok) convertPlay(item); else fallbackErr(item, why); }); return; }
   if (item.kind === 'live' && !item._backup && backupAcc()) { plog('switch', item, `${why}: trying the backup provider`); tryBackup(item).then(ok => { if (!ok && S.playing === item) fallbackErr(item, why); }); return; }
   fallbackErr(item, why);
 }
@@ -2407,7 +2488,7 @@ function fallbackErr(item, why) {
   const tips = item.kind === 'catchup'
     ? 'Catch-up failed. Try changing <b>Catch-up URL style</b>, <b>time zone</b> or <b>offset</b> in Settings.'
     : item.kind === 'vod' || item.kind === 'episode' || item.kind === 'recording' || item.kind === 'debrid'
-      ? 'Your browser may not support this file type (e.g. MKV/AVI). Open it in an external player (VLC, IINA, MX Player) instead.'
+      ? (item._conv ? 'Even repackaged on the Mac, this file wouldn\'t play. Open it in an external player (VLC, IINA, MX Player) instead.' : 'Your browser may not support this file type (e.g. MKV/AVI). Open it in an external player (VLC, IINA, MX Player) instead.')
       : 'The channel may be offline, or your connection limit may be reached.';
   showErr(`<b>Playback failed</b> <span style="opacity:.8">(${esc(String(why))})</span><br>${tips}<br>
     <button data-a="retry">Retry</button><button data-a="copy">Copy URL</button><button data-a="iina">Open in IINA</button><button data-a="vlc">Open in ${EXT_LABEL}</button>${(item.kind === 'vod' || item.kind === 'episode') && !kidsOn() ? '<button data-a="findDb">⚡ Find on Debrid</button>' : ''}`);

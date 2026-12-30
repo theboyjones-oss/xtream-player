@@ -203,6 +203,12 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
             opt("demuxer-max-back-bytes", live ? "32MiB" : "64MiB");
             if (!live) { opt("cache-secs", "300"); opt("demuxer-readahead-secs", "60"); }
             opt("video-sync", "audio");
+            // awkward streams: reconnect when a connection drops, RTSP over TCP, look further into odd files before giving up
+            opt("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_delay_max=5");
+            opt("rtsp-transport", "tcp");
+            opt("demuxer-lavf-probesize", "10000000");
+            opt("demuxer-lavf-analyzeduration", "5");
+            opt("hls-bitrate", "max");
             opt("input-default-bindings", "no");
             opt("force-window", "no");
             opt("keep-open", "no");

@@ -226,6 +226,8 @@ public class PlayerActivity extends Activity {
         String lower = url.toLowerCase();
         if (lower.contains(".m3u8") || "m3u8".equals(item.optString("type"))) mb.setMimeType(MimeTypes.APPLICATION_M3U8);
         else if (lower.matches(".*\\.ts(\\?.*)?$") || "ts".equals(item.optString("type"))) mb.setMimeType(MimeTypes.VIDEO_MP2T);
+        else if (lower.contains(".mpd") || "mpd".equals(item.optString("type"))) mb.setMimeType(MimeTypes.APPLICATION_MPD);
+        else if (lower.matches(".*\\.isml?/manifest.*") || "ism".equals(item.optString("type"))) mb.setMimeType(MimeTypes.APPLICATION_SS);
         JSONArray subs = item.optJSONArray("subs");
         if (subs != null && subs.length() > 0) {
             List<MediaItem.SubtitleConfiguration> list = new ArrayList<>();

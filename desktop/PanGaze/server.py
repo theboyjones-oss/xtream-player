@@ -646,6 +646,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.open_external({k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()})
         if path == "/audiofix" or path.startswith("/audiofix/"):
             return self.audiofix(path[10:], {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()})
+        if path.startswith("/convert/"):
+            return self.convert(path[9:], {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()})
         if path == "/favicon.ico":
             self.send_response(204)
             self.end_headers()
@@ -891,6 +893,51 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 proc.wait(timeout=5)
             except Exception:
                 pass
+
+    # ---------- playing files the browser can't: MKV, AVI, WMV, FLV, HEVC, AC3/DTS, RTMP/RTSP ----------
+    # ffmpeg repackages (or, if it must, converts) the stream into HLS, which every browser here can play.
+    # The picture is copied untouched whenever the browser can show it, so this is usually very light.
+    def convert(self, action, q):
+        ff = recorder_mod.find_ffmpeg()
+        if action == "status":
+            return self.send_json({"ok": True, "ffmpeg": bool(ff)})
+        if not ff:
+            return self.send_json({"ok": False, "error": "ffmpeg isn't installed on the Mac"}, 503)
+        conv_cleanup()
+        if action == "start":
+            url = q.get("url") or ""
+            if url.startswith("/"):
+                url = "http://127.0.0.1:%d%s" % (self.server.server_address[1], url)
+            if not re.match(r"^(https?|rtmps?|rtsp|rtp|udp|mms)://", url, re.I):
+                return self.send_json({"ok": False, "error": "Bad address"}, 400)
+            live = q.get("live") == "1"
+            res = conv_start(ff, url, live, q.get("hevc") == "1", q.get("ua") or "")
+            return self.send_json(res, 200 if res.get("ok") else 502)
+        if action == "stop":
+            conv_stop(q.get("id", ""))
+            return self.send_json({"ok": True})
+        m = re.match(r"^([0-9a-f]{12})/([A-Za-z0-9_.-]+)$", action)
+        if not m:
+            return self.send_text(404, "Not found")
+        sess = CONV.get(m.group(1))
+        if not sess:
+            return self.send_text(404, "This conversion has ended")
+        sess["seen"] = time.time()
+        f = os.path.join(sess["dir"], m.group(2))
+        if not os.path.isfile(f):
+            return self.send_text(404, "Not ready")
+        if f.endswith(".m3u8"):
+            with open(f, "rb") as fh:
+                body = fh.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.cors()
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        return self.serve_file(f, "video/mp4" if f.endswith((".m4s", ".mp4")) else "video/mp2t")
 
     # ---------- My Media: folders on this Mac ----------
     def books(self, action, q):
@@ -1628,6 +1675,126 @@ def find_brew():
 
 
 AFX_TRACKS = {}
+
+
+CONV = {}
+CONV_LOCK = threading.Lock()
+CONV_ROOT = os.path.join(__import__("tempfile").gettempdir(), "onesie-convert")
+
+
+def conv_probe(ff, url, ua=""):
+    """What's inside: picture and sound formats and the length, from ffmpeg's description."""
+    cmd = [ff, "-hide_banner", "-nostdin"]
+    if url.lower().startswith("http") and not url.startswith("http://127.0.0.1"):
+        cmd += ["-reconnect", "1", "-reconnect_delay_max", "3"]
+        if ua:
+            cmd += ["-user_agent", ua]
+    cmd += ["-i", url]
+    try:
+        out = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, **recorder_mod.NOWIN).stderr.decode("utf-8", "replace")
+    except Exception as e:
+        return {"error": str(e)[:200]}
+    v = re.search(r"Stream #0:\d+.*?: Video: (\w+)", out)
+    a = re.search(r"Stream #0:\d+.*?: Audio: (\w+)", out)
+    d = re.search(r"Duration: (\d+):(\d+):([\d.]+)", out)
+    if not v and not a:
+        last = [l for l in out.strip().splitlines() if l.strip()]
+        return {"error": (last[-1] if last else "ffmpeg couldn't read it")[:200]}
+    return {"v": v.group(1) if v else "", "a": a.group(1) if a else "",
+            "dur": (int(d.group(1)) * 3600 + int(d.group(2)) * 60 + float(d.group(3))) if d else 0}
+
+
+def conv_stop(cid):
+    with CONV_LOCK:
+        sess = CONV.pop(cid, None)
+    if not sess:
+        return
+    try:
+        sess["proc"].kill()
+        sess["proc"].wait(timeout=5)
+    except Exception:
+        pass
+    shutil.rmtree(sess["dir"], ignore_errors=True)
+
+
+def conv_cleanup():
+    """Stop conversions nobody has watched for a while (and keep at most three going)."""
+    now = time.time()
+    for cid, sess in list(CONV.items()):
+        if now - sess["seen"] > (90 if sess["live"] else 1200):
+            conv_stop(cid)
+    while len(CONV) > 3:
+        conv_stop(min(CONV.items(), key=lambda kv: kv[1]["seen"])[0])
+
+
+def conv_start(ff, url, live, hevc_ok, ua):
+    cid = hashlib.sha1(("%s|%d|%d" % (url, live, hevc_ok)).encode("utf-8", "replace")).hexdigest()[:12]
+    sess = CONV.get(cid)
+    if sess and (sess["proc"].poll() is None or sess["proc"].returncode == 0):
+        sess["seen"] = time.time()
+        return {"ok": True, "id": cid, "url": "/convert/%s/index.m3u8" % cid, "dur": sess["dur"], "copy": sess["copy"], "live": live}
+    if sess:
+        conv_stop(cid)
+    info = conv_probe(ff, url, ua)
+    if info.get("error"):
+        return {"ok": False, "error": "ffmpeg couldn't open it: " + info["error"]}
+    vc, ac = info["v"].lower(), info["a"].lower()
+    vcopy = vc == "h264" or (vc == "hevc" and hevc_ok) or not vc
+    acopy = ac == "aac" or not ac          # MP3 inside HLS pieces trips up some browsers: make it AAC
+    d = os.path.join(CONV_ROOT, cid)
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d, exist_ok=True)
+    cmd = [ff, "-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "+genpts+discardcorrupt"]
+    if url.lower().startswith("http") and not url.startswith("http://127.0.0.1"):
+        cmd += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+        if ARGS.insecure:
+            cmd += ["-tls_verify", "0"]
+        if ua:
+            cmd += ["-user_agent", ua]
+    if url.lower().startswith("rtsp"):
+        cmd += ["-rtsp_transport", "tcp"]
+    cmd += ["-i", url, "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn"]
+    if vcopy:
+        cmd += ["-c:v", "copy"]
+        if vc == "hevc":
+            cmd += ["-tag:v", "hvc1"]
+    elif sys.platform == "darwin":
+        cmd += ["-c:v", "h264_videotoolbox", "-b:v", "8M", "-maxrate", "12M", "-pix_fmt", "yuv420p", "-g", "96"]
+    else:
+        cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-g", "96"]
+    cmd += ["-c:a", "copy"] if acopy else ["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000"]
+    cmd += ["-f", "hls", "-hls_time", "4", "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4",
+            "-hls_segment_filename", os.path.join(d, "s%05d.m4s")]
+    cmd += ["-hls_list_size", "10", "-hls_flags", "delete_segments+omit_endlist"] if live else ["-hls_list_size", "0", "-hls_playlist_type", "event"]
+    cmd += [os.path.join(d, "index.m3u8")]
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **recorder_mod.NOWIN)
+    except OSError as e:
+        return {"ok": False, "error": "Couldn't start ffmpeg: %s" % e}
+    sess = {"proc": proc, "dir": d, "seen": time.time(), "live": live, "dur": info["dur"], "copy": vcopy}
+    with CONV_LOCK:
+        CONV[cid] = sess
+    # wait for the first pieces (a converted picture takes a little longer)
+    pl = os.path.join(d, "index.m3u8")
+    for _ in range(120):
+        if os.path.isfile(pl):
+            try:
+                with open(pl, encoding="utf-8", errors="replace") as fh:
+                    if fh.read().count("#EXTINF") >= (1 if live else 2):
+                        break
+            except OSError:
+                pass
+        if proc.poll() is not None:
+            if proc.returncode != 0 or not os.path.isfile(pl):
+                err = (proc.stderr.read() or b"").decode("utf-8", "replace").strip().splitlines()
+                conv_stop(cid)
+                return {"ok": False, "error": "ffmpeg stopped: " + (err[-1][:200] if err else "unknown problem")}
+            break
+        time.sleep(0.25)
+    else:
+        conv_stop(cid)
+        return {"ok": False, "error": "It took too long to start"}
+    return {"ok": True, "id": cid, "url": "/convert/%s/index.m3u8" % cid, "dur": info["dur"], "copy": vcopy, "live": live}
 
 
 def afx_tracks(ff, url):
