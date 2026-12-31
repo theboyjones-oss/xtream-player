@@ -139,7 +139,7 @@ final class Books {
         if (!imgs.isEmpty() && !isRoot) {
             Group g = groups.get(key);
             if (g != null && g.cover == null) {
-                imgs.sort((x, y) -> Boolean.compare(!x[1].toLowerCase().matches("^(cover|folder|front).*"), !y[1].toLowerCase().matches("^(cover|folder|front).*")));
+                imgs.sort((x, y) -> Boolean.compare(!x[1].toLowerCase(java.util.Locale.ROOT).matches("^(cover|folder|front).*"), !y[1].toLowerCase(java.util.Locale.ROOT).matches("^(cover|folder|front).*")));
                 g.cover = DocumentsContract.buildDocumentUriUsingTree(tree, imgs.get(0)[0]).toString();
             }
         }
@@ -173,7 +173,7 @@ final class Books {
         }
         String key = home != null ? home : "dl|" + f.getAbsolutePath();
         boolean eachOwn = audio.size() > 1;
-        for (File a : audio) if (!a.getName().toLowerCase().endsWith(".m4b")) { eachOwn = false; break; }
+        for (File a : audio) if (!a.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".m4b")) { eachOwn = false; break; }
         for (File a : audio) {
             String uri = Uri.fromFile(a).toString();
             if (eachOwn) {
@@ -190,7 +190,7 @@ final class Books {
         if (!imgs.isEmpty()) {
             Group g = groups.get(key);
             if (g != null && g.cover == null) {
-                imgs.sort((x, y) -> Boolean.compare(!x.getName().toLowerCase().matches("^(cover|folder|front).*"), !y.getName().toLowerCase().matches("^(cover|folder|front).*")));
+                imgs.sort((x, y) -> Boolean.compare(!x.getName().toLowerCase(java.util.Locale.ROOT).matches("^(cover|folder|front).*"), !y.getName().toLowerCase(java.util.Locale.ROOT).matches("^(cover|folder|front).*")));
                 g.cover = Uri.fromFile(imgs.get(0)).toString();
             }
         }
@@ -202,7 +202,7 @@ final class Books {
 
     private static boolean allM4b(List<String[]> audio) {
         if (audio.size() < 2) return false;
-        for (String[] a : audio) if (!a[1].toLowerCase().endsWith(".m4b")) return false;
+        for (String[] a : audio) if (!a[1].toLowerCase(java.util.Locale.ROOT).endsWith(".m4b")) return false;
         return true;
     }
 
@@ -212,7 +212,7 @@ final class Books {
         if (dash > 0) { g.author = title.substring(0, dash).trim(); g.title = title.substring(dash + 3).trim(); }
         else {
             g.title = title;
-            g.author = parent != null && !parent.toLowerCase().contains("audiobook") ? parent.replace('_', ' ') : "";
+            g.author = parent != null && !parent.toLowerCase(java.util.Locale.ROOT).contains("audiobook") ? parent.replace('_', ' ') : "";
         }
     }
 
@@ -247,8 +247,8 @@ final class Books {
                     String n = c.getString(1), path = c.getString(2);
                     if (n == null || path == null) continue;
                     if (Build.VERSION.SDK_INT < 29) { int s = path.lastIndexOf('/'); path = s > 0 ? path.substring(0, s + 1) : ""; }
-                    String lower = path.toLowerCase();
-                    boolean m4b = n.toLowerCase().endsWith(".m4b");
+                    String lower = path.toLowerCase(java.util.Locale.ROOT);
+                    boolean m4b = n.toLowerCase(java.util.Locale.ROOT).endsWith(".m4b");
                     if (!lower.contains("audiobook") && !m4b) continue;
                     String[] seg = path.replaceAll("/+$", "").split("/");
                     int last = seg.length - 1;
@@ -256,12 +256,12 @@ final class Books {
                     if (last > 0 && DISC.matcher(folder).matches()) { last--; folder = seg[last]; }
                     String parent = last > 0 ? seg[last - 1] : null;
                     String uri = ContentUris.withAppendedId(base, c.getLong(0)).toString();
-                    boolean own = m4b || folder.toLowerCase().contains("audiobook") || folder.isEmpty();
+                    boolean own = m4b || folder.toLowerCase(java.util.Locale.ROOT).contains("audiobook") || folder.isEmpty();
                     String key = "ms|" + vol + "|" + (own ? path + n : String.join("/", java.util.Arrays.copyOf(seg, last + 1)));
                     Group g = groups.get(key);
                     if (g == null) {
                         g = new Group();
-                        setNames(g, own ? stripExt(n) : folder, own ? (folder.toLowerCase().contains("audiobook") ? null : folder) : parent);
+                        setNames(g, own ? stripExt(n) : folder, own ? (folder.toLowerCase(java.util.Locale.ROOT).contains("audiobook") ? null : folder) : parent);
                         groups.put(key, g);
                     }
                     g.parts.add(new Part(n, uri));

@@ -61,6 +61,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- "Play ... on Onesie" from the Google Assistant or Android Auto: opens Onesie's search -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <!-- opened from the Google TV home screen's "Continue watching" row -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

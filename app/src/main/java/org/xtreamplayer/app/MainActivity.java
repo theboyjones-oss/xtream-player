@@ -253,6 +253,14 @@ public class MainActivity extends Activity {
     /** Opened from the Google TV home screen ("Continue watching") or by a voice / assistant search. */
     private void handleIntent(Intent i) {
         if (i == null) return;
+        if ("android.media.action.MEDIA_PLAY_FROM_SEARCH".equals(i.getAction())) {
+            String q = i.getStringExtra(android.app.SearchManager.QUERY);
+            if (q != null && !q.trim().isEmpty() && web != null) {
+                String code = "(function(q){var s=document.getElementById('search');if(!s)return;s.value=q;s.dispatchEvent(new Event('input',{bubbles:true}));})(" + JSONObject.quote(q.trim()) + ")";
+                web.postDelayed(() -> js(code), 2500);
+            }
+            return;
+        }
         Uri d = i.getData();
         // a magnet link or .torrent file opened with Onesie: download it into Audiobooks
         if (d != null && ("magnet".equals(d.getScheme()) || "content".equals(d.getScheme()) || "file".equals(d.getScheme()))
@@ -466,7 +474,7 @@ public class MainActivity extends Activity {
     /** Relays an API call (method, headers, body) for the Debrid tab, like server.py's /xhr. */
     private WebResourceResponse xhr(Uri u) {
         String url = u.getQueryParameter("url");
-        String method = u.getQueryParameter("m") == null ? "GET" : u.getQueryParameter("m").toUpperCase();
+        String method = u.getQueryParameter("m") == null ? "GET" : u.getQueryParameter("m").toUpperCase(java.util.Locale.ROOT);
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))
                 || !(method.equals("GET") || method.equals("POST") || method.equals("PUT") || method.equals("DELETE")))
             return text(400, "Bad request");
@@ -484,7 +492,7 @@ public class MainActivity extends Activity {
                 java.util.Iterator<String> it = o.keys();
                 while (it.hasNext()) {
                     String k = it.next();
-                    String lk = k.toLowerCase();
+                    String lk = k.toLowerCase(java.util.Locale.ROOT);
                     if (lk.equals("host") || lk.equals("content-length") || lk.equals("connection") || lk.equals("cookie")) continue;
                     c.setRequestProperty(k, o.optString(k));
                 }
@@ -589,8 +597,8 @@ public class MainActivity extends Activity {
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
             if (in == null) in = new ByteArrayInputStream(new byte[0]);
             String ctype = c.getContentType();
-            boolean playlist = (ctype != null && ctype.toLowerCase().contains("mpegurl"))
-                    || cur.getPath().toLowerCase().endsWith(".m3u8");
+            boolean playlist = (ctype != null && ctype.toLowerCase(java.util.Locale.ROOT).contains("mpegurl"))
+                    || cur.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".m3u8");
 
             Map<String, String> h = new HashMap<>();
             h.put("Access-Control-Allow-Origin", "*");

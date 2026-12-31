@@ -76,7 +76,7 @@ public class RecordingService extends Service {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "XtreamPlayer:recorder");
             wake.setReferenceCounted(false);
-            wake.acquire();
+            wake.acquire(12 * 60 * 60 * 1000L);       // a 12-hour limit, well beyond any recording
         }
         if (loop == null) {
             running = true;
@@ -99,7 +99,7 @@ public class RecordingService extends Service {
             try { Thread.sleep(2000); } catch (InterruptedException e) { break; }
         }
         running = false;
-        stopForeground(true);
+        stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
     }
 

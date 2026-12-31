@@ -223,7 +223,7 @@ public class PlayerActivity extends Activity {
         }
         MediaItem.Builder mb = new MediaItem.Builder().setUri(url)
                 .setMediaMetadata(new MediaMetadata.Builder().setTitle(item.optString("title")).setSubtitle(item.optString("sub")).build());
-        String lower = url.toLowerCase();
+        String lower = url.toLowerCase(java.util.Locale.ROOT);
         if (lower.contains(".m3u8") || "m3u8".equals(item.optString("type"))) mb.setMimeType(MimeTypes.APPLICATION_M3U8);
         else if (lower.matches(".*\\.ts(\\?.*)?$") || "ts".equals(item.optString("type"))) mb.setMimeType(MimeTypes.VIDEO_MP2T);
         else if (lower.contains(".mpd") || "mpd".equals(item.optString("type"))) mb.setMimeType(MimeTypes.APPLICATION_MPD);
@@ -236,7 +236,7 @@ public class PlayerActivity extends Activity {
                 if (s == null || s.optString("url").isEmpty()) continue;
                 String su = s.optString("url");
                 list.add(new MediaItem.SubtitleConfiguration.Builder(Uri.parse(su))
-                        .setMimeType(su.toLowerCase().contains(".vtt") ? MimeTypes.TEXT_VTT : MimeTypes.APPLICATION_SUBRIP)
+                        .setMimeType(su.toLowerCase(java.util.Locale.ROOT).contains(".vtt") ? MimeTypes.TEXT_VTT : MimeTypes.APPLICATION_SUBRIP)
                         .setLanguage(s.optString("lang", "und"))
                         .setLabel(s.optString("label", s.optString("lang")))
                         .setSelectionFlags(s.optBoolean("on", false) ? C.SELECTION_FLAG_DEFAULT : 0)
@@ -300,7 +300,7 @@ public class PlayerActivity extends Activity {
         StringBuilder s = new StringBuilder();
         String lang = f.language == null || "und".equals(f.language) ? null : new java.util.Locale(f.language).getDisplayLanguage(java.util.Locale.UK);
         if (f.label != null && !f.label.isEmpty()) s.append(f.label); else if (lang != null) s.append(lang); else s.append("Soundtrack");
-        if (f.label != null && lang != null && !f.label.toLowerCase().contains(lang.toLowerCase())) s.append(" (").append(lang).append(")");
+        if (f.label != null && lang != null && !f.label.toLowerCase(java.util.Locale.ROOT).contains(lang.toLowerCase(java.util.Locale.ROOT))) s.append(" (").append(lang).append(")");
         String m = f.sampleMimeType == null ? "" : f.sampleMimeType;
         String codec = m.contains("eac3") ? "Dolby Digital Plus" : m.contains("ac3") ? "Dolby Digital" : m.contains("ac4") ? "Dolby AC-4"
                 : m.contains("true-hd") ? "Dolby TrueHD" : m.contains("dts") ? "DTS" : m.contains("mp4a") || m.contains("aac") ? "AAC"

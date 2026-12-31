@@ -1014,7 +1014,7 @@ body.orbit ::-webkit-scrollbar-thumb{background:rgba(150,175,255,.22);border-col
     <button class="ghost" id="lPga" style="width:100%;margin-top:6px">👤 Sign in with your Onesie account</button>
     <button class="ghost" id="lPair" style="width:100%;margin-top:6px">📱 Set up with your phone</button>
     <button class="ghost" id="lHelp" style="width:100%;margin-top:6px">❓ Help</button>
-    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 30 Dec 2026 (b)</div>
+    <div class="muted" id="lVer" style="text-align:center;font-size:11px;margin-top:10px;opacity:.7">Onesie version 31 Dec 2026</div>
     <div class="saved hidden" id="savedBox"><div class="muted" style="font-size:12px;margin-bottom:6px">Saved logins</div><div id="savedList"></div></div>
     </div>
   </div>
@@ -2232,7 +2232,7 @@ const needsConv = item => NEEDS_CONV.test(item.url || '') || /^(rtmps?|rtsp|rtp|
 const hevcOk = () => { try { return !!(window.MediaSource && (MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L120.90"') || MediaSource.isTypeSupported('video/mp4; codecs="hev1.1.6.L120.90"'))); } catch { return false; } };
 async function convertPlay(item) {
   const src = item.origUrl || item.url;
-  loadShow(item); $('#loadMsg') && ($('#loadMsg').textContent = 'Getting this ready to play here…');
+  loadShow(item); { const pr = $('#pgLoad .lText'); if (pr) pr.insertAdjacentHTML('beforeend', '<div class="lProg">Getting this ready to play here…</div>'); }
   plog('switch', item, 'repackaging with ffmpeg on the Mac so this browser can play it');
   try {
     const r = await (await fetch('/convert/start?' + new URLSearchParams({ url: src, live: item.live || item.kind === 'live' ? 1 : 0, hevc: hevcOk() ? 1 : 0, ua: item.ua || '' }), { cache: 'no-store' })).json();

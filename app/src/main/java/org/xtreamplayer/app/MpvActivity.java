@@ -382,7 +382,7 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
             Integer ch = mpv.getPropertyInt(b + "demux-channel-count");
             StringBuilder s = new StringBuilder();
             String ln = lang == null ? null : new java.util.Locale(lang).getDisplayLanguage(java.util.Locale.UK);
-            if (title != null && !title.isEmpty()) { s.append(title); if (ln != null && !title.toLowerCase().contains(ln.toLowerCase())) s.append(" (").append(ln).append(")"); }
+            if (title != null && !title.isEmpty()) { s.append(title); if (ln != null && !title.toLowerCase(java.util.Locale.ROOT).contains(ln.toLowerCase(java.util.Locale.ROOT))) s.append(" (").append(ln).append(")"); }
             else s.append(ln != null ? ln : ("audio".equals(type) ? "Soundtrack " : "Subtitles ") + id);
             if (codec != null) s.append(" · ").append(codecName(codec));
             if (ch != null && ch > 0) s.append(ch == 6 ? " 5.1" : ch == 8 ? " 7.1" : ch == 2 ? " stereo" : " " + ch + "ch");
@@ -414,7 +414,7 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
             case "subrip": return "SRT";
             case "ass": return "styled (ASS)";
             case "hdmv_pgs_subtitle": return "PGS";
-            default: return c.toUpperCase();
+            default: return c.toUpperCase(java.util.Locale.ROOT);
         }
     }
 
@@ -431,7 +431,7 @@ public class MpvActivity extends Activity implements SurfaceHolder.Callback {
             StringBuilder s = new StringBuilder(label).append(": ");
             s.append(lang != null ? lang : "track " + id);
             if (title != null && !title.isEmpty()) s.append(" · ").append(title);
-            else if (codec != null) s.append(" · ").append(codec.toUpperCase());
+            else if (codec != null) s.append(" · ").append(codec.toUpperCase(java.util.Locale.ROOT));
             osd(s.toString());
         }, 250);
         showControls(true);

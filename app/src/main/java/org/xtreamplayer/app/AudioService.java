@@ -20,6 +20,9 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.session.LibraryResult;
 import androidx.media3.session.MediaLibraryService;
+import androidx.annotation.OptIn;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.session.SessionError;
 import androidx.media3.session.MediaSession;
 
 import com.google.common.collect.ImmutableList;
@@ -44,6 +47,7 @@ import org.json.JSONObject;
  * TV channels as sound only, and podcasts (CarLibrary). Only sound is ever played here (video is switched
  * off), so it's safe while driving; Android Auto itself never shows video from media apps.
  */
+@OptIn(markerClass = UnstableApi.class)
 public class AudioService extends MediaLibraryService {
 
     static AudioService inst;
@@ -271,7 +275,7 @@ public class AudioService extends MediaLibraryService {
             SettableFuture<LibraryResult<MediaItem>> f = SettableFuture.create();
             new Thread(() -> {
                 MediaItem m = CarLibrary.find(AudioService.this, mediaId);
-                f.set(m == null ? LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) : LibraryResult.ofItem(m, null));
+                f.set(m == null ? LibraryResult.ofError(SessionError.ERROR_BAD_VALUE) : LibraryResult.ofItem(m, null));
             }).start();
             return f;
         }
