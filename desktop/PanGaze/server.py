@@ -1819,7 +1819,7 @@ def afx_tracks(ff, url):
             cur = None
             if m.group(3) == "Audio":
                 d = m.group(4)
-                codec = re.split(r"[ ,]", d, 1)[0]
+                codec = re.split(r"[ ,]", d, maxsplit=1)[0]
                 prof = re.match(r"\w+ \(([^)]*)\)", d)
                 ch = re.search(r"Hz, ([^,]+)", d)
                 cur = {"n": len(tracks), "lang": (m.group(2) or "").strip(), "codec": codec, "profile": prof.group(1) if prof else "",

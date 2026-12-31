@@ -82,3 +82,8 @@ dependencies {
     implementation "org.libtorrent4j:libtorrent4j-android-arm64:$lt4j"
     implementation "org.libtorrent4j:libtorrent4j-android-arm:$lt4j"
 }
+
+// the "Code check" workflow turns on all of javac's warnings (-PjavacLint=1)
+if (project.hasProperty('javacLint')) {
+    tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xlint:all', '-Xlint:-serial', '-Xlint:-options'] }
+}
